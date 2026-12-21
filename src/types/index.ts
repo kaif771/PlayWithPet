@@ -1,46 +1,10 @@
-export type PetType = 'Dog' | 'Cat' | 'Bird' | 'Rabbit' | 'Other';
-export type PetGender = 'Male' | 'Female';
+export * from './appointment';
+export * from './healthRecord';
+export * from './medication';
+export * from './pet';
+export * from './vaccination';
 
-export interface VaccinationRecord {
-  id: string;
-  name: string;
-  status: 'Up to Date' | 'Due Soon' | 'Scheduled';
-  lastDate: string;
-  nextDue: string;
-}
-
-export interface MedicalRecord {
-  id: string;
-  title: string;
-  date: string;
-  clinic: string;
-  notes: string;
-}
-
-export interface MedicationReminder {
-  id: string;
-  name: string;
-  dosage: string;
-  schedule: string;
-  nextDue: string;
-}
-
-export interface Pet {
-  id: string;
-  name: string;
-  type: PetType;
-  breed: string;
-  age: string;
-  gender: PetGender;
-  weight: string;
-  avatarIndex: number;
-  healthSummary: string;
-  dietaryNotes: string;
-  vaccinations: VaccinationRecord[];
-  medicalHistory: MedicalRecord[];
-  medications: MedicationReminder[];
-  isSample?: boolean;
-}
+import type { PetType } from './pet';
 
 export type ReminderKind = 'vaccination' | 'appointment' | 'medication';
 
@@ -53,6 +17,7 @@ export interface Reminder {
   subtitle: string;
   dueLabel: string;
   completed: boolean;
+  routeTarget?: 'vaccinations' | 'appointments' | 'medications';
 }
 
 export type ServiceCategory =

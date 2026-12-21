@@ -33,6 +33,20 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 96
         }
+      ],
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PetPal Connect uses your photo library so you can attach pet profile photos and health record documents.",
+          "cameraPermission": "PetPal Connect uses your camera so you can take photos of your pets or health documents."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#E84D4D"
+        }
       ]
     ],
     "experiments": {

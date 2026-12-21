@@ -7,15 +7,28 @@ import { PetAvatar } from '@/components/common/PetAvatar';
 import { Palette } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { Pet } from '@/types';
+import { calculateAgeFromDob } from '@/utils/dateUtils';
 
 interface PetCardProps {
   pet: Pet;
   onPress: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
   variant?: 'featured' | 'list';
+  vaccineCount?: number;
 }
 
-export function PetCard({ pet, onPress, variant = 'list' }: PetCardProps) {
+export function PetCard({
+  pet,
+  onPress,
+  onEdit,
+  onDelete,
+  variant = 'list',
+  vaccineCount,
+}: PetCardProps) {
   const isFeatured = variant === 'featured';
+  const ageLabel = calculateAgeFromDob(pet.dateOfBirth);
+  const weightLabel = `${pet.weight} ${pet.weightUnit}`;
 
   return (
     <Pressable
@@ -31,9 +44,9 @@ export function PetCard({ pet, onPress, variant = 'list' }: PetCardProps) {
       <View style={styles.topRow}>
         <PetAvatar
           name={pet.name}
-          type={pet.type}
-          paletteIndex={pet.avatarIndex}
-          size={isFeatured ? 66 : 58}
+          type={pet.species}
+          photoUri={pet.photoUri}
+          size={isFeatured ? 66 : 60}
           showInitialBadge
         />
         <View style={styles.infoCol}>
@@ -41,7 +54,10 @@ export function PetCard({ pet, onPress, variant = 'list' }: PetCardProps) {
             <Text style={styles.name} numberOfLines={1}>
               {pet.name}
             </Text>
-            <Badge label={pet.type} tone="primary" />
+            <View style={styles.badgesRow}>
+              {pet.isDemo ? <Badge label="Demo" tone="info" /> : null}
+              <Badge label={pet.species} tone="primary" />
+            </View>
           </View>
           <Text style={styles.breed} numberOfLines={1}>
             {pet.breed}
@@ -53,42 +69,84 @@ export function PetCard({ pet, onPress, variant = 'list' }: PetCardProps) {
                 size={13}
                 color={Palette.mutedText}
               />
-              <Text style={styles.metaText}>{pet.age}</Text>
+              <Text style={styles.metaText}>{ageLabel}</Text>
             </View>
             <View style={styles.dot} />
             <View style={styles.metaItem}>
               <Ionicons
-                name={pet.gender === 'Male' ? 'male-outline' : 'female-outline'}
+                name={
+                  pet.gender === 'Male'
+                    ? 'male-outline'
+                    : pet.gender === 'Female'
+                      ? 'female-outline'
+                      : 'help-circle-outline'
+                }
                 size={13}
                 color={Palette.mutedText}
               />
               <Text style={styles.metaText}>{pet.gender}</Text>
             </View>
-            {pet.weight ? (
-              <>
-                <View style={styles.dot} />
-                <Text style={styles.metaText}>{pet.weight}</Text>
-              </>
-            ) : null}
+            <View style={styles.dot} />
+            <Text style={styles.metaText}>{weightLabel}</Text>
           </View>
         </View>
       </View>
 
       <View style={styles.footer}>
-        <View style={styles.healthTag}>
-          <Ionicons
-            name="shield-checkmark"
-            size={14}
-            color={Palette.success}
-          />
-          <Text style={styles.healthText}>
-            {pet.vaccinations.length} vaccine records (Sample)
-          </Text>
-        </View>
+        {onEdit || onDelete ? (
+          <View style={styles.quickButtons}>
+            {onEdit ? (
+              <Pressable
+                onPress={onEdit}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${pet.name}`}
+                style={styles.iconAction}
+              >
+                <Ionicons
+                  name="create-outline"
+                  size={16}
+                  color={Palette.charcoal}
+                />
+                <Text style={styles.iconActionText}>Edit</Text>
+              </Pressable>
+            ) : null}
+            {onDelete ? (
+              <Pressable
+                onPress={onDelete}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${pet.name}`}
+                style={styles.iconAction}
+              >
+                <Ionicons
+                  name="trash-outline"
+                  size={16}
+                  color={Palette.primary}
+                />
+                <Text style={[styles.iconActionText, { color: Palette.primary }]}>
+                  Delete
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : (
+          <View style={styles.healthTag}>
+            <Ionicons
+              name="shield-checkmark"
+              size={14}
+              color={Palette.success}
+            />
+            <Text style={styles.healthText}>
+              {typeof vaccineCount === 'number'
+                ? `${vaccineCount} saved vaccine${vaccineCount === 1 ? '' : 's'}`
+                : 'Digital health profile'}
+            </Text>
+          </View>
+        )}
+
         <View style={styles.actionRow}>
-          <Text style={styles.actionText}>
-            {isFeatured ? 'View Profile' : 'View Pet Profile'}
-          </Text>
+          <Text style={styles.actionText}>View Profile</Text>
           <Ionicons name="chevron-forward" size={16} color={Palette.primary} />
         </View>
       </View>
@@ -131,6 +189,11 @@ const styles = StyleSheet.create({
     color: Palette.charcoal,
     flexShrink: 1,
   },
+  badgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   breed: {
     ...Typography.bodyMedium,
     color: Palette.secondaryText,
@@ -167,6 +230,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
+  },
+  quickButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  iconAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    borderRadius: Radius.sm,
+    backgroundColor: Palette.background,
+  },
+  iconActionText: {
+    ...Typography.caption,
+    fontWeight: '600',
+    color: Palette.charcoal,
   },
   healthTag: {
     flexDirection: 'row',

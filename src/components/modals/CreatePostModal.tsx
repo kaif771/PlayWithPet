@@ -34,7 +34,7 @@ interface CreatePostModalProps {
     category: Exclude<PostCategory, 'All'>;
     petName: string;
     petBreed: string;
-    petType: Pet['type'];
+    petType: Pet['species'];
   }) => void;
 }
 
@@ -71,7 +71,7 @@ export function CreatePostModal({
       category,
       petName: chosenPet?.name ?? 'My Pet',
       petBreed: chosenPet?.breed ?? 'Companion',
-      petType: chosenPet?.type ?? 'Dog',
+      petType: chosenPet?.species ?? 'Dog',
     });
     onClose();
   };
