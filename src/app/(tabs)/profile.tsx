@@ -26,17 +26,31 @@ export default function ProfileScreen() {
     user,
     pets,
     notificationsEnabled,
+    notificationPermissionGranted,
     toggleNotifications,
     logoutDemo,
     resetOnboarding,
+    restoreDemoPet,
   } = useApp();
 
   const handleSettingsPress = () => {
     Alert.alert(
-      'App Settings (Phase 1)',
-      'You can replay the introductory onboarding slides or manage your local demo preferences.',
+      'App & Data Settings',
+      'Pets, health records, vaccinations, medications, and appointments are stored locally in SQLite on this device.',
       [
         { text: 'Close', style: 'cancel' },
+        {
+          text: 'Load Demo Pet (Bruno)',
+          onPress: async () => {
+            const added = await restoreDemoPet();
+            Alert.alert(
+              added ? 'Demo Pet Loaded' : 'Already Loaded',
+              added
+                ? 'Sample pet Bruno has been added to My Pets.'
+                : 'Sample pet Bruno is already in your pet list.'
+            );
+          },
+        },
         {
           text: 'Replay Onboarding',
           onPress: async () => {
@@ -51,14 +65,14 @@ export default function ProfileScreen() {
   const handleHelpPress = () => {
     Alert.alert(
       'Help & Support',
-      'PetPal Connect Phase 1 is an offline UI & navigation prototype using sample mock data. Need assistance? Future phases will connect live veterinary directories, reminders, and community features.'
+      'PetPal Connect Phase 2 stores your pet profiles and user-entered health records locally using SQLite. Reminder notifications depend on device permissions and OS battery settings and are never a substitute for veterinary guidance.'
     );
   };
 
   const handleLogout = () => {
     Alert.alert(
       'Log Out of Demo Session?',
-      'This will clear your simulated local session and return to the Login screen.',
+      'Your SQLite pet records stay saved on this device. Logging out clears only your simulated session.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -79,7 +93,7 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader title="Profile" subtitle="Account & demo preferences" />
+        <ScreenHeader title="Profile" subtitle="Account & care preferences" />
 
         <View style={styles.profileCard}>
           <UserAvatar name={user?.fullName ?? 'Alex Morgan'} size={66} />
@@ -89,7 +103,7 @@ export default function ProfileScreen() {
               {user?.email ?? 'alex.morgan@petpal.demo'}
             </Text>
             <View style={styles.badgeWrap}>
-              <Badge label="Local Demo Session" tone="info" />
+              <Badge label="Local SQLite + Demo Auth" tone="info" />
             </View>
           </View>
         </View>
@@ -118,9 +132,13 @@ export default function ProfileScreen() {
               <Ionicons name="notifications" size={19} color="#D97724" />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Notifications</Text>
+              <Text style={styles.menuTitle}>Local Reminder Alerts</Text>
               <Text style={styles.menuSubtitle}>
-                Vaccination & appointment alerts (local)
+                {notificationsEnabled
+                  ? notificationPermissionGranted
+                    ? 'Device permission granted'
+                    : 'Enabled (permission requested on schedule)'
+                  : 'Reminders paused'}
               </Text>
             </View>
             <Switch
@@ -141,9 +159,9 @@ export default function ProfileScreen() {
               <Ionicons name="settings-outline" size={19} color={Palette.info} />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Settings</Text>
+              <Text style={styles.menuTitle}>Settings & Demo Data</Text>
               <Text style={styles.menuSubtitle}>
-                Onboarding & app preferences
+                Onboarding & sample pet controls
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
@@ -165,7 +183,7 @@ export default function ProfileScreen() {
             <View style={styles.menuTextCol}>
               <Text style={styles.menuTitle}>Help & Support</Text>
               <Text style={styles.menuSubtitle}>
-                Phase 1 guide & sample data info
+                Local storage & notification notes
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
@@ -182,7 +200,7 @@ export default function ProfileScreen() {
         />
 
         <Text style={styles.versionNote}>
-          PetPal Connect • Phase 1 Mobile Foundation (v1.0.0)
+          PetPal Connect • Phase 2 (Local SQLite Pet Care)
         </Text>
       </ScrollView>
     </SafeAreaView>

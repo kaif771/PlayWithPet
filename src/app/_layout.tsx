@@ -34,10 +34,32 @@ export default function RootLayout() {
           <Stack.Screen name="(auth)" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
-            name="pet/[id]"
-            options={{
-              animation: 'slide_from_right',
-            }}
+            name="pet/add"
+            options={{ animation: 'slide_from_bottom' }}
+          />
+          <Stack.Screen
+            name="pet/[id]/index"
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="pet/[id]/edit"
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="pet/[id]/health-records"
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="pet/[id]/vaccinations"
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="pet/[id]/medications"
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="pet/[id]/appointments"
+            options={{ animation: 'slide_from_right' }}
           />
         </Stack>
       </AppProvider>

@@ -1,24 +1,36 @@
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PetCard } from '@/components/cards/PetCard';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScreenHeader } from '@/components/common/ScreenHeader';
-import { PetFormModal, PetFormValues } from '@/components/modals/PetFormModal';
 import { Palette } from '@/constants/colors';
 import { Spacing } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
+import { Pet } from '@/types';
 
 export default function MyPetsScreen() {
   const router = useRouter();
-  const { pets, addPet } = useApp();
-  const [showAddModal, setShowAddModal] = useState(false);
+  const { pets, vaccinations, deletePet, restoreDemoPet } = useApp();
 
-  const handleAddPet = (values: PetFormValues) => {
-    addPet(values);
+  const handleConfirmDelete = (pet: Pet) => {
+    Alert.alert(
+      `Delete ${pet.name}?`,
+      'This removes the pet and all saved health records, vaccinations, medications, appointments, and reminders.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await deletePet(pet.id);
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -29,48 +41,61 @@ export default function MyPetsScreen() {
       >
         <ScreenHeader
           title="My Pets"
-          subtitle={`${pets.length} ${pets.length === 1 ? 'pet' : 'pets'} in your family`}
+          subtitle={`${pets.length} ${pets.length === 1 ? 'pet' : 'pets'} stored locally`}
           rightSlot={
             <AppButton
               title="Add Pet"
               iconName="add"
               compact
-              onPress={() => setShowAddModal(true)}
+              onPress={() => router.push('/pet/add')}
             />
           }
         />
 
         {pets.length === 0 ? (
-          <EmptyState
-            iconName="paw-outline"
-            title="No Pets Yet"
-            description="Add your first companion to keep their breed details, vaccinations, and care reminders organized."
-            actionLabel="Add Your First Pet"
-            onAction={() => setShowAddModal(true)}
-          />
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              iconName="paw-outline"
+              title="No Pets Yet"
+              description="Add your pet to store their photo, calculated age, vaccinations, medications, and vet appointments locally."
+              actionLabel="Add Your First Pet"
+              onAction={() => router.push('/pet/add')}
+            />
+            <AppButton
+              title="Load Demo Sample Pet (Bruno)"
+              variant="outline"
+              iconName="sparkles-outline"
+              onPress={restoreDemoPet}
+              style={styles.restoreBtn}
+            />
+          </View>
         ) : (
           <View style={styles.list}>
             {pets.map((pet) => (
               <PetCard
                 key={pet.id}
                 pet={pet}
+                vaccineCount={
+                  vaccinations.filter((v) => v.petId === pet.id).length
+                }
                 onPress={() =>
                   router.push({
                     pathname: '/pet/[id]',
                     params: { id: pet.id },
                   })
                 }
+                onEdit={() =>
+                  router.push({
+                    pathname: '/pet/[id]/edit',
+                    params: { id: pet.id },
+                  })
+                }
+                onDelete={() => handleConfirmDelete(pet)}
               />
             ))}
           </View>
         )}
       </ScrollView>
-
-      <PetFormModal
-        visible={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onSubmit={handleAddPet}
-      />
     </SafeAreaView>
   );
 }
@@ -85,6 +110,12 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xxxl,
     flexGrow: 1,
+  },
+  emptyWrap: {
+    gap: Spacing.md,
+  },
+  restoreBtn: {
+    alignSelf: 'center',
   },
   list: {
     gap: Spacing.md + 2,

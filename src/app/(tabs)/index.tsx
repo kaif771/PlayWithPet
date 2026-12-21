@@ -18,13 +18,12 @@ import { ServiceCard } from '@/components/cards/ServiceCard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { CommentsModal } from '@/components/modals/CommentsModal';
-import { PetFormModal, PetFormValues } from '@/components/modals/PetFormModal';
 import { ServiceDetailModal } from '@/components/modals/ServiceDetailModal';
 import { Palette } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import { MOCK_SERVICES } from '@/data/mockServices';
-import { CommunityPost, ServiceItem } from '@/types';
+import { CommunityPost, Reminder, ServiceItem } from '@/types';
 
 interface QuickActionItem {
   id: string;
@@ -40,15 +39,14 @@ export default function HomeDashboardScreen() {
   const {
     user,
     pets,
+    vaccinations,
     posts,
     reminders,
-    addPet,
     toggleLikePost,
     addComment,
     toggleReminderCompleted,
   } = useApp();
 
-  const [showAddPetModal, setShowAddPetModal] = useState(false);
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(
     null
   );
@@ -57,7 +55,11 @@ export default function HomeDashboardScreen() {
   );
 
   const featuredPet =
-    pets.find((p) => p.id === 'pet-bruno') ?? pets[0] ?? null;
+    pets.find((p) => !p.isDemo) ??
+    pets.find((p) => p.id === 'pet-bruno-demo') ??
+    pets[0] ??
+    null;
+
   const pendingReminderCount = reminders.filter((r) => !r.completed).length;
   const previewPosts = posts.slice(0, 2);
   const previewServices = MOCK_SERVICES.slice(0, 2);
@@ -71,7 +73,7 @@ export default function HomeDashboardScreen() {
       icon: 'add-circle-outline',
       bg: Palette.primarySoft,
       color: Palette.primary,
-      onPress: () => setShowAddPetModal(true),
+      onPress: () => router.push('/pet/add'),
     },
     {
       id: 'health-records',
@@ -81,7 +83,10 @@ export default function HomeDashboardScreen() {
       color: Palette.success,
       onPress: () => {
         if (featuredPet) {
-          router.push({ pathname: '/pet/[id]', params: { id: featuredPet.id } });
+          router.push({
+            pathname: '/pet/[id]/health-records',
+            params: { id: featuredPet.id },
+          });
         } else {
           router.push('/(tabs)/pets');
         }
@@ -105,18 +110,31 @@ export default function HomeDashboardScreen() {
     },
   ];
 
-  const handleAddPetSubmit = (values: PetFormValues) => {
-    const created = addPet(values);
-    router.push({ pathname: '/pet/[id]', params: { id: created.id } });
-  };
-
   const handleNotificationsPress = () => {
     Alert.alert(
-      'Upcoming Care Reminders',
+      'Upcoming Care Activities',
       pendingReminderCount > 0
-        ? `You have ${pendingReminderCount} active sample reminders (vaccination, vet checkup, and medication) shown below.`
-        : 'All sample reminders are currently marked as complete!'
+        ? `You have ${pendingReminderCount} upcoming or active care item${
+            pendingReminderCount === 1 ? '' : 's'
+          } across your saved pets.`
+        : 'All upcoming vaccinations, medications, and appointments are clear!'
     );
+  };
+
+  const handleOpenReminderSource = (reminder: Reminder) => {
+    if (!reminder.routeTarget) {
+      toggleReminderCompleted(reminder.id);
+      return;
+    }
+    const pathnameMap = {
+      vaccinations: '/pet/[id]/vaccinations',
+      appointments: '/pet/[id]/appointments',
+      medications: '/pet/[id]/medications',
+    } as const;
+    router.push({
+      pathname: pathnameMap[reminder.routeTarget],
+      params: { id: reminder.petId },
+    });
   };
 
   return (
@@ -167,6 +185,9 @@ export default function HomeDashboardScreen() {
           <PetCard
             pet={featuredPet}
             variant="featured"
+            vaccineCount={
+              vaccinations.filter((v) => v.petId === featuredPet.id).length
+            }
             onPress={() =>
               router.push({
                 pathname: '/pet/[id]',
@@ -178,9 +199,9 @@ export default function HomeDashboardScreen() {
           <EmptyState
             iconName="paw-outline"
             title="No pets added yet"
-            description="Add your pet's profile to track vaccinations, reminders, and diet notes."
+            description="Add your pet's profile to track vaccinations, medications, vet visits, and health records."
             actionLabel="Add Pet"
-            onAction={() => setShowAddPetModal(true)}
+            onAction={() => router.push('/pet/add')}
           />
         )}
 
@@ -210,20 +231,45 @@ export default function HomeDashboardScreen() {
           ))}
         </View>
 
-        {/* Upcoming Reminders */}
+        {/* Upcoming Reminders & Health Activities */}
         <View style={[styles.sectionHeader, styles.sectionTitleSpacing]}>
-          <Text style={styles.sectionTitle}>Upcoming Reminders</Text>
-          <Text style={styles.sectionHint}>Tap to mark done</Text>
+          <Text style={styles.sectionTitle}>Upcoming Care & Reminders</Text>
+          <Text style={styles.sectionHint}>Tap check to toggle</Text>
         </View>
-        <View style={styles.stackGap}>
-          {reminders.map((reminder) => (
-            <ReminderCard
-              key={reminder.id}
-              reminder={reminder}
-              onToggle={() => toggleReminderCompleted(reminder.id)}
-            />
-          ))}
-        </View>
+        {reminders.length === 0 ? (
+          <View style={styles.emptyRemindersBox}>
+            <Text style={styles.emptyRemindersText}>
+              No due vaccinations, active medications, or upcoming appointments yet.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.stackGap}>
+            {reminders.slice(0, 5).map((reminder) => (
+              <View key={reminder.id} style={styles.reminderWrap}>
+                <ReminderCard
+                  reminder={reminder}
+                  onToggle={() => toggleReminderCompleted(reminder.id)}
+                />
+                {reminder.routeTarget ? (
+                  <Pressable
+                    onPress={() => handleOpenReminderSource(reminder)}
+                    hitSlop={6}
+                    style={styles.openTrackerLink}
+                  >
+                    <Text style={styles.openTrackerText}>
+                      Open {reminder.petName}&apos;s {reminder.routeTarget}
+                    </Text>
+                    <Ionicons
+                      name="arrow-forward"
+                      size={12}
+                      color={Palette.primary}
+                    />
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* Community Preview */}
         <View style={[styles.sectionHeader, styles.sectionTitleSpacing]}>
@@ -273,12 +319,6 @@ export default function HomeDashboardScreen() {
           ))}
         </View>
       </ScrollView>
-
-      <PetFormModal
-        visible={showAddPetModal}
-        onClose={() => setShowAddPetModal(false)}
-        onSubmit={handleAddPetSubmit}
-      />
 
       <ServiceDetailModal
         service={selectedService}
@@ -419,5 +459,31 @@ const styles = StyleSheet.create({
   },
   stackGap: {
     gap: Spacing.md,
+  },
+  reminderWrap: {
+    gap: 4,
+  },
+  openTrackerLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    gap: 4,
+    paddingHorizontal: Spacing.xs,
+  },
+  openTrackerText: {
+    ...Typography.micro,
+    color: Palette.primary,
+  },
+  emptyRemindersBox: {
+    backgroundColor: Palette.white,
+    borderRadius: Radius.md,
+    padding: Spacing.lg,
+    borderWidth: 1,
+    borderColor: Palette.border,
+  },
+  emptyRemindersText: {
+    ...Typography.body,
+    color: Palette.mutedText,
+    textAlign: 'center',
   },
 });
