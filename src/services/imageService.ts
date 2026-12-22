@@ -2,6 +2,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
+import { LocalMediaMetadata } from '@/types/media';
+
 const MEDIA_DIR_NAME = 'petpal-media';
 
 export type MediaPickResult =
@@ -177,6 +179,24 @@ export function isLocalMediaAccessible(uri: string | null | undefined): boolean 
   } catch {
     return false;
   }
+}
+
+export function buildLocalMediaMetadata(
+  localUri: string | null | undefined,
+  fileName?: string | null
+): LocalMediaMetadata | null {
+  const trimmed = localUri?.trim();
+  if (!trimmed) return null;
+
+  const derivedName =
+    fileName?.trim() || trimmed.split('/').pop() || null;
+
+  return {
+    storageType: 'LOCAL',
+    localUri: trimmed,
+    uploadStatus: 'NOT_UPLOADED',
+    fileName: derivedName,
+  };
 }
 
 export function deleteManagedMediaFile(uri: string | null | undefined): void {

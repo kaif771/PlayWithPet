@@ -102,7 +102,7 @@ export default function OnboardingScreen() {
       <View style={styles.topBar}>
         <View style={styles.brandChip}>
           <Ionicons name="paw" size={16} color={Palette.primary} />
-          <Text style={styles.brandChipText}>PetPal Connect</Text>
+          <Text style={styles.brandChipText}>PlayWithPet</Text>
         </View>
         <Pressable
           onPress={finishOnboarding}

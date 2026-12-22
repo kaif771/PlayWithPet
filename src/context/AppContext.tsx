@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { User } from 'firebase/auth';
 import React, {
   createContext,
   useCallback,
@@ -15,6 +16,12 @@ import * as healthRecordRepo from '@/database/repositories/healthRecordRepositor
 import * as medicationRepo from '@/database/repositories/medicationRepository';
 import * as petRepo from '@/database/repositories/petRepository';
 import * as vaccinationRepo from '@/database/repositories/vaccinationRepository';
+import {
+  configureGoogleSignIn,
+  signInWithGoogle,
+  signOutUser,
+  subscribeToAuthChanges,
+} from '@/services/authService';
 import { deleteManagedMediaFile } from '@/services/imageService';
 import {
   cancelMultipleNotifications,
@@ -24,6 +31,10 @@ import {
   requestNotificationPermission,
   scheduleReminderNotification,
 } from '@/services/notificationService';
+import {
+  ResolvedUserProfile,
+  upsertUserProfileOnSignIn,
+} from '@/services/userProfileService';
 import {
   Appointment,
   AppointmentStatus,
@@ -58,7 +69,6 @@ import {
 
 const STORAGE_KEYS = {
   ONBOARDING: '@petpal_connect_onboarding_v1',
-  SESSION: '@petpal_connect_demo_session_v1',
 } as const;
 
 export interface CreatePostInput {
@@ -75,8 +85,12 @@ export interface SaveReminderFeedback {
 
 interface AppContextValue {
   isHydrated: boolean;
+  authLoading: boolean;
+  authSubmitting: boolean;
+  authError: string | null;
   dbError: string | null;
   hasCompletedOnboarding: boolean;
+  firebaseUser: User | null;
   user: UserProfile | null;
   pets: Pet[];
   vaccinations: Vaccination[];
@@ -89,9 +103,9 @@ interface AppContextValue {
   refreshHealthData: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
   resetOnboarding: () => Promise<void>;
-  loginDemo: (email: string) => Promise<void>;
-  registerDemo: (fullName: string, email: string) => Promise<void>;
-  logoutDemo: () => Promise<void>;
+  clearAuthError: () => void;
+  signInWithGoogleAccount: () => Promise<'success' | 'cancelled' | 'error'>;
+  signOutAccount: () => Promise<void>;
   addPet: (input: CreatePetInput) => Promise<Pet>;
   updatePet: (petId: string, updates: UpdatePetInput) => Promise<Pet>;
   deletePet: (petId: string) => Promise<void>;
@@ -146,15 +160,27 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
-function deriveNameFromEmail(email: string): string {
-  const localPart = email.split('@')[0] || 'Alex';
-  const cleaned = localPart.replace(/[._-]+/g, ' ').trim();
-  if (!cleaned) return 'Alex Morgan';
-  return cleaned
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
+function buildUserProfile(
+  firebaseUser: User,
+  resolved?: ResolvedUserProfile | null
+): UserProfile {
+  const displayName =
+    resolved?.displayName ?? firebaseUser.displayName ?? null;
+  const email = resolved?.email ?? firebaseUser.email ?? '';
+  const fallbackName =
+    displayName ||
+    (email ? email.split('@')[0] : null) ||
+    'Pet Parent';
+
+  return {
+    uid: firebaseUser.uid,
+    fullName: fallbackName,
+    displayName,
+    email,
+    photoURL: resolved?.photoURL ?? firebaseUser.photoURL ?? null,
+    provider: resolved?.provider ?? 'google.com',
+    accountStatus: resolved?.accountStatus ?? 'active',
+  };
 }
 
 function buildReminderFeedback(
@@ -176,8 +202,12 @@ function buildReminderFeedback(
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [dbError, setDbError] = useState<string | null>(null);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
 
   const [pets, setPets] = useState<Pet[]>([]);
@@ -209,25 +239,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     configureNotifications();
+    configureGoogleSignIn();
 
     async function hydrate() {
       try {
-        const [onboardingValue, sessionValue, permStatus] = await Promise.all([
+        const [onboardingValue, permStatus] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING),
-          AsyncStorage.getItem(STORAGE_KEYS.SESSION),
           getNotificationPermissionStatus(),
         ]);
         if (!active) return;
 
         setHasCompletedOnboarding(onboardingValue === 'true');
         setNotificationPermissionGranted(permStatus.granted);
-
-        if (sessionValue) {
-          const parsed = JSON.parse(sessionValue) as UserProfile;
-          if (parsed && parsed.email) {
-            setUser(parsed);
-          }
-        }
 
         await getDatabase();
         if (!active) return;
@@ -253,6 +276,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadDatabaseState]);
 
+  useEffect(() => {
+    let active = true;
+
+    const unsubscribe = subscribeToAuthChanges(async (nextFirebaseUser) => {
+      if (!active) return;
+
+      if (!nextFirebaseUser) {
+        setFirebaseUser(null);
+        setUser(null);
+        setAuthLoading(false);
+        return;
+      }
+
+      setFirebaseUser(nextFirebaseUser);
+      setUser(buildUserProfile(nextFirebaseUser));
+
+      try {
+        const resolvedProfile = await upsertUserProfileOnSignIn(
+          nextFirebaseUser
+        );
+        if (active) {
+          setUser(buildUserProfile(nextFirebaseUser, resolvedProfile));
+        }
+      } catch {
+        // Keep authenticated session even if Firestore profile sync fails offline
+      } finally {
+        if (active) {
+          setAuthLoading(false);
+        }
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
   const refreshHealthData = useCallback(async () => {
     await loadDatabaseState();
   }, [loadDatabaseState]);
@@ -275,45 +336,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const loginDemo = useCallback(async (email: string) => {
-    const trimmedEmail = email.trim().toLowerCase();
-    const demoUser: UserProfile = {
-      id: 'demo-user-1',
-      fullName: deriveNameFromEmail(trimmedEmail),
-      email: trimmedEmail,
-      cityLabel: 'Oakwood Neighborhood (Demo)',
-      isDemoSession: true,
-    };
-    setUser(demoUser);
-    try {
-      await AsyncStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(demoUser));
-    } catch {
-      // Non-blocking
-    }
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
   }, []);
 
-  const registerDemo = useCallback(async (fullName: string, email: string) => {
-    const demoUser: UserProfile = {
-      id: `demo-user-${Date.now()}`,
-      fullName: fullName.trim(),
-      email: email.trim().toLowerCase(),
-      cityLabel: 'Oakwood Neighborhood (Demo)',
-      isDemoSession: true,
-    };
-    setUser(demoUser);
-    try {
-      await AsyncStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(demoUser));
-    } catch {
-      // Non-blocking
-    }
-  }, []);
+  const signInWithGoogleAccount = useCallback(async (): Promise<
+    'success' | 'cancelled' | 'error'
+  > => {
+    if (authSubmitting) return 'cancelled';
+    setAuthSubmitting(true);
+    setAuthError(null);
 
-  const logoutDemo = useCallback(async () => {
-    setUser(null);
     try {
-      await AsyncStorage.removeItem(STORAGE_KEYS.SESSION);
-    } catch {
-      // Non-blocking
+      const outcome = await signInWithGoogle();
+      if (outcome.status === 'cancelled') {
+        return 'cancelled';
+      }
+      if (outcome.status === 'error') {
+        setAuthError(outcome.message);
+        return 'error';
+      }
+
+      setFirebaseUser(outcome.user);
+      try {
+        const resolved = await upsertUserProfileOnSignIn(outcome.user);
+        setUser(buildUserProfile(outcome.user, resolved));
+      } catch {
+        setUser(buildUserProfile(outcome.user));
+      }
+      return 'success';
+    } finally {
+      setAuthSubmitting(false);
+    }
+  }, [authSubmitting]);
+
+  const signOutAccount = useCallback(async () => {
+    setAuthSubmitting(true);
+    setAuthError(null);
+    try {
+      await signOutUser();
+      setFirebaseUser(null);
+      setUser(null);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to sign out right now. Please try again.'
+      );
+      throw err;
+    } finally {
+      setAuthSubmitting(false);
     }
   }, []);
 
@@ -855,8 +927,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppContextValue>(
     () => ({
       isHydrated,
+      authLoading,
+      authSubmitting,
+      authError,
       dbError,
       hasCompletedOnboarding,
+      firebaseUser,
       user,
       pets,
       vaccinations,
@@ -869,9 +945,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       refreshHealthData,
       completeOnboarding,
       resetOnboarding,
-      loginDemo,
-      registerDemo,
-      logoutDemo,
+      clearAuthError,
+      signInWithGoogleAccount,
+      signOutAccount,
       addPet,
       updatePet,
       deletePet,
@@ -898,8 +974,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       isHydrated,
+      authLoading,
+      authSubmitting,
+      authError,
       dbError,
       hasCompletedOnboarding,
+      firebaseUser,
       user,
       pets,
       vaccinations,
@@ -912,9 +992,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       refreshHealthData,
       completeOnboarding,
       resetOnboarding,
-      loginDemo,
-      registerDemo,
-      logoutDemo,
+      clearAuthError,
+      signInWithGoogleAccount,
+      signOutAccount,
       addPet,
       updatePet,
       deletePet,

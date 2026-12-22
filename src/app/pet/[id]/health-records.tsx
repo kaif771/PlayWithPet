@@ -243,7 +243,7 @@ export default function PetHealthRecordsScreen() {
             color={Palette.info}
           />
           <Text style={styles.disclaimerText}>
-            User-provided records only. PetPal Connect does not generate veterinary diagnoses or medical advice.
+            User-provided records only. PlayWithPet does not generate veterinary diagnoses or medical advice.
           </Text>
         </View>
 

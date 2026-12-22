@@ -1,10 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,156 +11,162 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton } from '@/components/common/AppButton';
-import { AppInput } from '@/components/common/AppInput';
+import {
+  getMissingFirebaseConfigKeys,
+  GOOGLE_WEB_CLIENT_ID,
+  isGoogleAuthConfigured,
+} from '@/config/firebase';
 import { Palette } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
-import { validateEmail, validatePassword } from '@/utils/validation';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { loginDemo } = useApp();
+  const {
+    authSubmitting,
+    authError,
+    clearAuthError,
+    signInWithGoogleAccount,
+  } = useApp();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState<{
-    email?: string | null;
-    password?: string | null;
-  }>({});
-  const [submitting, setSubmitting] = useState(false);
+  const configured = isGoogleAuthConfigured();
+  const missingKeys = [
+    ...getMissingFirebaseConfigKeys(),
+    ...(!GOOGLE_WEB_CLIENT_ID ? ['EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID'] : []),
+  ];
 
-  const handleLogin = async () => {
-    const emailError = validateEmail(email);
-    const passwordError = validatePassword(password);
-    setErrors({ email: emailError, password: passwordError });
-
-    if (emailError || passwordError) return;
-
-    setSubmitting(true);
-    try {
-      await loginDemo(email);
+  const handleGoogleSignIn = async () => {
+    if (authSubmitting) return;
+    clearAuthError();
+    const result = await signInWithGoogleAccount();
+    if (result === 'success') {
       router.replace('/(tabs)');
-    } finally {
-      setSubmitting(false);
     }
-  };
-
-  const handleFillDemo = () => {
-    setEmail('alex.morgan@petpal.demo');
-    setPassword('petpal123');
-    setErrors({});
-  };
-
-  const handleForgotPassword = () => {
-    Alert.alert(
-      'Simulated Demo Mode',
-      'Password reset via email is not connected to a backend in Phase 1. You can enter any valid email and 6+ character password, or tap "Fill Demo Credentials".'
-    );
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.flex}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.brandHeader}>
-            <View style={styles.logoBadge}>
-              <Ionicons name="paw" size={30} color={Palette.white} />
-            </View>
-            <Text style={styles.title}>Welcome Back</Text>
-            <Text style={styles.subtitle}>
-              Sign in to continue to your PetPal Connect preview
-            </Text>
+        <View style={styles.brandHeader}>
+          <View style={styles.logoBadge}>
+            <Ionicons name="paw" size={30} color={Palette.white} />
           </View>
+          <Text style={styles.title}>Welcome to PlayWithPet</Text>
+          <Text style={styles.subtitle}>
+            Sign in with your Google account to sync your profile and keep your local pet care records safe.
+          </Text>
+        </View>
 
-          <View style={styles.demoNotice}>
+        {!configured ? (
+          <View style={styles.configWarning}>
             <Ionicons
-              name="information-circle-outline"
+              name="construct-outline"
               size={18}
-              color={Palette.info}
+              color="#9A5B0A"
             />
-            <Text style={styles.demoNoticeText}>
-              Local Phase 1 simulation — no real account authentication is performed.
-            </Text>
+            <View style={styles.configWarningTextCol}>
+              <Text style={styles.configWarningTitle}>
+                Firebase / Google OAuth Setup Required
+              </Text>
+              <Text style={styles.configWarningText}>
+                Add {missingKeys.join(', ')} in `.env` and rebuild the Android/iOS development build.
+              </Text>
+            </View>
           </View>
+        ) : null}
 
-          <View style={styles.card}>
-            <AppInput
-              label="Email Address"
-              placeholder="alex@example.com"
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                if (errors.email) setErrors((e) => ({ ...e, email: null }));
-              }}
-              error={errors.email}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              leftIcon="mail-outline"
+        {authError ? (
+          <View style={styles.errorBanner}>
+            <Ionicons
+              name="alert-circle-outline"
+              size={18}
+              color={Palette.primaryDark}
             />
-
-            <AppInput
-              label="Password"
-              placeholder="Minimum 6 characters"
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                if (errors.password) setErrors((e) => ({ ...e, password: null }));
-              }}
-              error={errors.password}
-              secureTextEntry={!showPassword}
-              autoCapitalize="none"
-              leftIcon="lock-closed-outline"
-              rightIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
-              rightIconLabel={showPassword ? 'Hide password' : 'Show password'}
-              onRightIconPress={() => setShowPassword((prev) => !prev)}
-            />
-
-            <Pressable
-              onPress={handleForgotPassword}
-              hitSlop={8}
-              style={styles.forgotLink}
-            >
-              <Text style={styles.forgotText}>Forgot password?</Text>
-            </Pressable>
-
-            <AppButton
-              title="Login"
-              onPress={handleLogin}
-              loading={submitting}
-              fullWidth
-            />
-
-            <AppButton
-              title="Fill Demo Credentials"
-              variant="secondary"
-              iconName="sparkles-outline"
-              onPress={handleFillDemo}
-              fullWidth
-              style={styles.demoBtn}
-            />
-          </View>
-
-          <View style={styles.footerRow}>
-            <Text style={styles.footerText}>New to PetPal Connect? </Text>
-            <Pressable
-              onPress={() => router.push('/(auth)/register')}
-              hitSlop={8}
-            >
-              <Text style={styles.footerLink}>Create an account</Text>
+            <Text style={styles.errorBannerText}>{authError}</Text>
+            <Pressable onPress={clearAuthError} hitSlop={8}>
+              <Ionicons name="close" size={18} color={Palette.primaryDark} />
             </Pressable>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        ) : null}
+
+        <View style={styles.card}>
+          <Text style={styles.cardHeading}>Sign In</Text>
+          <Text style={styles.cardBody}>
+            Use your Google account for secure authentication. Your existing local SQLite pet profiles, vaccinations, medications, and appointments remain untouched on your device.
+          </Text>
+
+          <Pressable
+            onPress={handleGoogleSignIn}
+            disabled={authSubmitting}
+            accessibilityRole="button"
+            accessibilityLabel="Continue with Google"
+            android_ripple={{ color: 'rgba(32, 33, 36, 0.08)' }}
+            style={({ pressed }) => [
+              styles.googleButton,
+              pressed && !authSubmitting && styles.googleButtonPressed,
+              authSubmitting && styles.googleButtonDisabled,
+            ]}
+          >
+            {authSubmitting ? (
+              <>
+                <ActivityIndicator size="small" color={Palette.primary} />
+                <Text style={styles.googleButtonText}>
+                  Signing in with Google...
+                </Text>
+              </>
+            ) : (
+              <>
+                <View style={styles.googleIconBadge}>
+                  <Ionicons
+                    name="logo-google"
+                    size={18}
+                    color={Palette.primary}
+                  />
+                </View>
+                <Text style={styles.googleButtonText}>
+                  Continue with Google
+                </Text>
+              </>
+            )}
+          </Pressable>
+
+          <View style={styles.trustList}>
+            <View style={styles.trustItem}>
+              <Ionicons
+                name="shield-checkmark-outline"
+                size={16}
+                color={Palette.success}
+              />
+              <Text style={styles.trustText}>
+                Verified by Firebase Authentication
+              </Text>
+            </View>
+            <View style={styles.trustItem}>
+              <Ionicons
+                name="phone-portrait-outline"
+                size={16}
+                color={Palette.info}
+              />
+              <Text style={styles.trustText}>
+                Local SQLite pet records preserved
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.footerRow}>
+          <Text style={styles.footerText}>New to PlayWithPet? </Text>
+          <Pressable
+            onPress={() => router.push('/(auth)/register')}
+            hitSlop={8}
+          >
+            <Text style={styles.footerLink}>How account setup works</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -172,9 +176,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Palette.background,
   },
-  flex: {
-    flex: 1,
-  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -182,12 +183,12 @@ const styles = StyleSheet.create({
   },
   brandHeader: {
     alignItems: 'center',
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.xl,
   },
   logoBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: Radius.lg + 2,
+    width: 68,
+    height: 68,
+    borderRadius: Radius.lg + 4,
     backgroundColor: Palette.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -196,28 +197,57 @@ const styles = StyleSheet.create({
   },
   title: {
     ...Typography.heroTitle,
+    fontSize: 26,
     color: Palette.charcoal,
+    textAlign: 'center',
   },
   subtitle: {
     ...Typography.body,
     color: Palette.mutedText,
     textAlign: 'center',
-    marginTop: Spacing.xs,
+    marginTop: Spacing.xs + 2,
+    maxWidth: 320,
   },
-  demoNotice: {
+  configWarning: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    backgroundColor: Palette.warningSoft,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: '#F6D8A8',
+    marginBottom: Spacing.md,
+  },
+  configWarningTextCol: {
+    flex: 1,
+  },
+  configWarningTitle: {
+    ...Typography.caption,
+    fontWeight: '700',
+    color: '#9A5B0A',
+  },
+  configWarningText: {
+    ...Typography.caption,
+    color: '#7C4908',
+    marginTop: 2,
+  },
+  errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Palette.infoSoft,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
+    backgroundColor: Palette.primarySoft,
+    padding: Spacing.md,
     borderRadius: Radius.md,
-    marginBottom: Spacing.lg,
+    borderWidth: 1,
+    borderColor: '#F5B8B8',
+    marginBottom: Spacing.md,
   },
-  demoNoticeText: {
+  errorBannerText: {
     ...Typography.caption,
-    color: '#1E40AF',
+    color: Palette.primaryDark,
     flex: 1,
+    fontWeight: '600',
   },
   card: {
     backgroundColor: Palette.white,
@@ -227,18 +257,64 @@ const styles = StyleSheet.create({
     borderColor: Palette.border,
     ...Shadows.card,
   },
-  forgotLink: {
-    alignSelf: 'flex-end',
-    marginBottom: Spacing.lg,
-    marginTop: -Spacing.xs,
+  cardHeading: {
+    ...Typography.sectionTitle,
+    color: Palette.charcoal,
+    marginBottom: Spacing.xs + 2,
   },
-  forgotText: {
+  cardBody: {
+    ...Typography.body,
+    color: Palette.secondaryText,
+    lineHeight: 21,
+    marginBottom: Spacing.xl,
+  },
+  googleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+    minHeight: 52,
+    borderRadius: Radius.md,
+    backgroundColor: Palette.white,
+    borderWidth: 1.5,
+    borderColor: Palette.borderStrong,
+    paddingHorizontal: Spacing.lg,
+    ...Shadows.subtle,
+  },
+  googleButtonPressed: {
+    backgroundColor: Palette.background,
+  },
+  googleButtonDisabled: {
+    opacity: 0.65,
+  },
+  googleIconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: Palette.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleButtonText: {
+    ...Typography.cardTitle,
+    fontSize: 15,
+    color: Palette.charcoal,
+  },
+  trustList: {
+    marginTop: Spacing.xl,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Palette.border,
+    gap: Spacing.sm,
+  },
+  trustItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  trustText: {
     ...Typography.caption,
-    fontWeight: '700',
-    color: Palette.primary,
-  },
-  demoBtn: {
-    marginTop: Spacing.md,
+    color: Palette.mutedText,
   },
   footerRow: {
     flexDirection: 'row',

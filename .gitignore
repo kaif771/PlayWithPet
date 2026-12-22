@@ -31,7 +31,14 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
+.env.local
 .env*.local
+
+# Firebase private service account / admin credentials (never commit)
+*firebase-adminsdk*.json
+service-account*.json
+serviceAccount*.json
 
 # typescript
 *.tsbuildinfo
