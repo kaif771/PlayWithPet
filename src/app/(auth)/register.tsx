@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,232 +11,150 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton } from '@/components/common/AppButton';
-import { AppInput } from '@/components/common/AppInput';
 import { Palette } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
-import {
-  validateEmail,
-  validateFullName,
-  validatePassword,
-} from '@/utils/validation';
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { registerDemo } = useApp();
+  const {
+    authSubmitting,
+    authError,
+    clearAuthError,
+    signInWithGoogleAccount,
+  } = useApp();
 
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  const [errors, setErrors] = useState<{
-    fullName?: string | null;
-    email?: string | null;
-    password?: string | null;
-    confirmPassword?: string | null;
-    terms?: string | null;
-  }>({});
-
-  const handleRegister = async () => {
-    const fullNameError = validateFullName(fullName);
-    const emailError = validateEmail(email);
-    const passwordError = validatePassword(password);
-    const confirmError =
-      !confirmPassword
-        ? 'Please confirm your password.'
-        : confirmPassword !== password
-          ? 'Passwords do not match.'
-          : null;
-    const termsError = acceptedTerms
-      ? null
-      : 'Please accept the Terms & Privacy preview notice to continue.';
-
-    setErrors({
-      fullName: fullNameError,
-      email: emailError,
-      password: passwordError,
-      confirmPassword: confirmError,
-      terms: termsError,
-    });
-
-    if (
-      fullNameError ||
-      emailError ||
-      passwordError ||
-      confirmError ||
-      termsError
-    ) {
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await registerDemo(fullName, email);
+  const handleGoogleContinue = async () => {
+    if (authSubmitting) return;
+    clearAuthError();
+    const result = await signInWithGoogleAccount();
+    if (result === 'success') {
       router.replace('/(tabs)');
-    } finally {
-      setSubmitting(false);
     }
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.flex}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.headerRow}>
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={8}
-              style={styles.backBtn}
-              accessibilityLabel="Back to login"
-            >
-              <Ionicons name="arrow-back" size={22} color={Palette.charcoal} />
+        <View style={styles.headerRow}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={8}
+            style={styles.backBtn}
+            accessibilityLabel="Back to login"
+          >
+            <Ionicons name="arrow-back" size={22} color={Palette.charcoal} />
+          </Pressable>
+          <View style={styles.headerText}>
+            <Text style={styles.title}>Get Started with Google</Text>
+            <Text style={styles.subtitle}>
+              One-tap sign up and sign in via Firebase Authentication
+            </Text>
+          </View>
+        </View>
+
+        {authError ? (
+          <View style={styles.errorBanner}>
+            <Ionicons
+              name="alert-circle-outline"
+              size={18}
+              color={Palette.primaryDark}
+            />
+            <Text style={styles.errorBannerText}>{authError}</Text>
+            <Pressable onPress={clearAuthError} hitSlop={8}>
+              <Ionicons name="close" size={18} color={Palette.primaryDark} />
             </Pressable>
-            <View style={styles.headerText}>
-              <Text style={styles.title}>Create Demo Profile</Text>
-              <Text style={styles.subtitle}>
-                Join PetPal Connect locally to explore Phase 1
+          </View>
+        ) : null}
+
+        <View style={styles.card}>
+          <View style={styles.iconCircle}>
+            <Ionicons name="logo-google" size={28} color={Palette.primary} />
+          </View>
+
+          <Text style={styles.cardTitle}>
+            No Separate Password Required
+          </Text>
+          <Text style={styles.cardDesc}>
+            PlayWithPet uses Google Authentication through Firebase. Signing in with your Google account automatically creates your PlayWithPet user profile on first sign-in or signs you back into your existing account.
+          </Text>
+
+          <View style={styles.pointsList}>
+            <View style={styles.pointRow}>
+              <Ionicons
+                name="checkmark-circle"
+                size={18}
+                color={Palette.success}
+              />
+              <Text style={styles.pointText}>
+                Creates or updates your profile using your verified Google UID
+              </Text>
+            </View>
+            <View style={styles.pointRow}>
+              <Ionicons
+                name="checkmark-circle"
+                size={18}
+                color={Palette.success}
+              />
+              <Text style={styles.pointText}>
+                No extra password to remember or reset
+              </Text>
+            </View>
+            <View style={styles.pointRow}>
+              <Ionicons
+                name="checkmark-circle"
+                size={18}
+                color={Palette.success}
+              />
+              <Text style={styles.pointText}>
+                Keeps all existing local SQLite pet records intact
               </Text>
             </View>
           </View>
 
-          <View style={styles.demoNotice}>
-            <Ionicons
-              name="shield-outline"
-              size={18}
-              color={Palette.info}
-            />
-            <Text style={styles.demoNoticeText}>
-              Simulated registration: stores a local demo session on your device only. No server account is created.
-            </Text>
-          </View>
+          <Pressable
+            onPress={handleGoogleContinue}
+            disabled={authSubmitting}
+            accessibilityRole="button"
+            accessibilityLabel="Continue with Google"
+            android_ripple={{ color: 'rgba(255,255,255,0.2)' }}
+            style={({ pressed }) => [
+              styles.primaryGoogleBtn,
+              pressed && !authSubmitting && styles.pressed,
+              authSubmitting && styles.disabled,
+            ]}
+          >
+            {authSubmitting ? (
+              <>
+                <ActivityIndicator size="small" color={Palette.white} />
+                <Text style={styles.primaryGoogleText}>
+                  Connecting Google Account...
+                </Text>
+              </>
+            ) : (
+              <>
+                <Ionicons name="logo-google" size={18} color={Palette.white} />
+                <Text style={styles.primaryGoogleText}>
+                  Continue with Google
+                </Text>
+              </>
+            )}
+          </Pressable>
+        </View>
 
-          <View style={styles.card}>
-            <AppInput
-              label="Full Name"
-              placeholder="Alex Morgan"
-              value={fullName}
-              onChangeText={(text) => {
-                setFullName(text);
-                if (errors.fullName) setErrors((e) => ({ ...e, fullName: null }));
-              }}
-              error={errors.fullName}
-              leftIcon="person-outline"
-            />
-
-            <AppInput
-              label="Email Address"
-              placeholder="alex@example.com"
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                if (errors.email) setErrors((e) => ({ ...e, email: null }));
-              }}
-              error={errors.email}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              leftIcon="mail-outline"
-            />
-
-            <AppInput
-              label="Password"
-              placeholder="At least 6 characters"
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                if (errors.password) setErrors((e) => ({ ...e, password: null }));
-              }}
-              error={errors.password}
-              secureTextEntry={!showPassword}
-              autoCapitalize="none"
-              leftIcon="lock-closed-outline"
-              rightIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
-              rightIconLabel={showPassword ? 'Hide password' : 'Show password'}
-              onRightIconPress={() => setShowPassword((prev) => !prev)}
-            />
-
-            <AppInput
-              label="Confirm Password"
-              placeholder="Re-enter your password"
-              value={confirmPassword}
-              onChangeText={(text) => {
-                setConfirmPassword(text);
-                if (errors.confirmPassword) {
-                  setErrors((e) => ({ ...e, confirmPassword: null }));
-                }
-              }}
-              error={errors.confirmPassword}
-              secureTextEntry={!showConfirmPassword}
-              autoCapitalize="none"
-              leftIcon="checkmark-circle-outline"
-              rightIcon={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-              rightIconLabel={
-                showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
-              }
-              onRightIconPress={() => setShowConfirmPassword((prev) => !prev)}
-            />
-
-            <Pressable
-              onPress={() => {
-                setAcceptedTerms((prev) => !prev);
-                if (errors.terms) setErrors((e) => ({ ...e, terms: null }));
-              }}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: acceptedTerms }}
-              style={styles.termsRow}
-            >
-              <View
-                style={[
-                  styles.checkbox,
-                  acceptedTerms && styles.checkboxChecked,
-                  errors.terms ? styles.checkboxError : null,
-                ]}
-              >
-                {acceptedTerms ? (
-                  <Ionicons name="checkmark" size={14} color={Palette.white} />
-                ) : null}
-              </View>
-              <Text style={styles.termsText}>
-                I understand this is a local Phase 1 preview and agree to the sample Terms of Use.
-              </Text>
-            </Pressable>
-            {errors.terms ? (
-              <Text style={styles.termsErrorText}>{errors.terms}</Text>
-            ) : null}
-
-            <AppButton
-              title="Create Account"
-              onPress={handleRegister}
-              loading={submitting}
-              fullWidth
-              style={styles.submitBtn}
-            />
-          </View>
-
-          <View style={styles.footerRow}>
-            <Text style={styles.footerText}>Already have a demo session? </Text>
-            <Pressable
-              onPress={() => router.replace('/(auth)/login')}
-              hitSlop={8}
-            >
-              <Text style={styles.footerLink}>Back to Login</Text>
-            </Pressable>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        <View style={styles.footerRow}>
+          <Text style={styles.footerText}>Already signed up? </Text>
+          <Pressable
+            onPress={() => router.replace('/(auth)/login')}
+            hitSlop={8}
+          >
+            <Text style={styles.footerLink}>Back to Sign In</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -246,9 +163,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Palette.background,
-  },
-  flex: {
-    flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
@@ -259,7 +173,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.xl,
   },
   backBtn: {
     width: 42,
@@ -283,20 +197,22 @@ const styles = StyleSheet.create({
     color: Palette.mutedText,
     marginTop: 2,
   },
-  demoNotice: {
+  errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Palette.infoSoft,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
+    backgroundColor: Palette.primarySoft,
+    padding: Spacing.md,
     borderRadius: Radius.md,
-    marginBottom: Spacing.lg,
+    borderWidth: 1,
+    borderColor: '#F5B8B8',
+    marginBottom: Spacing.md,
   },
-  demoNoticeText: {
+  errorBannerText: {
     ...Typography.caption,
-    color: '#1E40AF',
+    color: Palette.primaryDark,
     flex: 1,
+    fontWeight: '600',
   },
   card: {
     backgroundColor: Palette.white,
@@ -306,43 +222,63 @@ const styles = StyleSheet.create({
     borderColor: Palette.border,
     ...Shadows.card,
   },
-  termsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.sm + 2,
-    marginTop: Spacing.xs,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: Palette.borderStrong,
+  iconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Palette.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
-    backgroundColor: Palette.white,
+    marginBottom: Spacing.md,
   },
-  checkboxChecked: {
-    backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
+  cardTitle: {
+    ...Typography.sectionTitle,
+    color: Palette.charcoal,
+    marginBottom: Spacing.xs + 2,
   },
-  checkboxError: {
-    borderColor: Palette.primary,
-  },
-  termsText: {
-    ...Typography.caption,
+  cardDesc: {
+    ...Typography.body,
     color: Palette.secondaryText,
+    lineHeight: 21,
+    marginBottom: Spacing.lg,
+  },
+  pointsList: {
+    gap: Spacing.sm + 2,
+    marginBottom: Spacing.xl,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Palette.border,
+  },
+  pointRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+  },
+  pointText: {
+    ...Typography.body,
+    color: Palette.charcoal,
     flex: 1,
-    lineHeight: 18,
   },
-  termsErrorText: {
-    ...Typography.caption,
-    color: Palette.primary,
-    marginTop: Spacing.xs,
+  primaryGoogleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm + 2,
+    backgroundColor: Palette.primary,
+    minHeight: 50,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.xl,
   },
-  submitBtn: {
-    marginTop: Spacing.lg,
+  pressed: {
+    opacity: 0.9,
+  },
+  disabled: {
+    opacity: 0.65,
+  },
+  primaryGoogleText: {
+    ...Typography.cardTitle,
+    fontSize: 15,
+    color: Palette.white,
   },
   footerRow: {
     flexDirection: 'row',

@@ -1,5 +1,7 @@
 export * from './appointment';
+export * from './firestore';
 export * from './healthRecord';
+export * from './media';
 export * from './medication';
 export * from './pet';
 export * from './vaccination';
@@ -74,9 +76,11 @@ export interface CommunityPost {
 }
 
 export interface UserProfile {
-  id: string;
+  uid: string;
   fullName: string;
+  displayName: string | null;
   email: string;
-  cityLabel: string;
-  isDemoSession: boolean;
+  photoURL: string | null;
+  provider: string;
+  accountStatus: 'active' | 'suspended' | 'pending_review';
 }

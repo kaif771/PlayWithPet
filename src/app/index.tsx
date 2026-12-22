@@ -11,7 +11,8 @@ import { useApp } from '@/context/AppContext';
 
 export default function BrandedSplashScreen() {
   const router = useRouter();
-  const { isHydrated, hasCompletedOnboarding, user } = useApp();
+  const { isHydrated, authLoading, hasCompletedOnboarding, firebaseUser } =
+    useApp();
   const [minDelayDone, setMinDelayDone] = useState(false);
 
   useEffect(() => {
@@ -22,16 +23,23 @@ export default function BrandedSplashScreen() {
   }, []);
 
   useEffect(() => {
-    if (!isHydrated || !minDelayDone) return;
+    if (!isHydrated || authLoading || !minDelayDone) return;
 
     if (!hasCompletedOnboarding) {
       router.replace('/onboarding');
-    } else if (!user) {
+    } else if (!firebaseUser) {
       router.replace('/(auth)/login');
     } else {
       router.replace('/(tabs)');
     }
-  }, [isHydrated, minDelayDone, hasCompletedOnboarding, user, router]);
+  }, [
+    isHydrated,
+    authLoading,
+    minDelayDone,
+    hasCompletedOnboarding,
+    firebaseUser,
+    router,
+  ]);
 
   return (
     <View style={styles.container}>
@@ -48,7 +56,7 @@ export default function BrandedSplashScreen() {
             </View>
           </View>
 
-          <Text style={styles.brandName}>PetPal Connect</Text>
+          <Text style={styles.brandName}>PlayWithPet</Text>
           <Text style={styles.tagline}>Every Pet Deserves a Happy Life.</Text>
         </View>
 

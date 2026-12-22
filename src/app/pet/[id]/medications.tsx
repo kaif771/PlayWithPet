@@ -260,7 +260,7 @@ export default function PetMedicationsScreen() {
             color={Palette.info}
           />
           <Text style={styles.disclaimerText}>
-            Record veterinarian-prescribed dosages and schedules. PetPal Connect does not recommend medicines or calculate dosages.
+            Record veterinarian-prescribed dosages and schedules. PlayWithPet does not recommend medicines or calculate dosages.
           </Text>
         </View>
 

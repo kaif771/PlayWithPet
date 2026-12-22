@@ -27,8 +27,9 @@ export default function ProfileScreen() {
     pets,
     notificationsEnabled,
     notificationPermissionGranted,
+    authSubmitting,
     toggleNotifications,
-    logoutDemo,
+    signOutAccount,
     resetOnboarding,
     restoreDemoPet,
   } = useApp();
@@ -65,22 +66,29 @@ export default function ProfileScreen() {
   const handleHelpPress = () => {
     Alert.alert(
       'Help & Support',
-      'PetPal Connect Phase 2 stores your pet profiles and user-entered health records locally using SQLite. Reminder notifications depend on device permissions and OS battery settings and are never a substitute for veterinary guidance.'
+      'PlayWithPet stores your pet profiles and user-entered health records locally using SQLite. Reminder notifications depend on device permissions and OS battery settings and are never a substitute for veterinary guidance.'
     );
   };
 
   const handleLogout = () => {
     Alert.alert(
-      'Log Out of Demo Session?',
-      'Your SQLite pet records stay saved on this device. Logging out clears only your simulated session.',
+      'Log Out of PlayWithPet?',
+      'Your local SQLite pet records, photos, appointments, and cloud profile stay safely preserved.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Log Out',
           style: 'destructive',
           onPress: async () => {
-            await logoutDemo();
-            router.replace('/(auth)/login');
+            try {
+              await signOutAccount();
+              router.replace('/(auth)/login');
+            } catch {
+              Alert.alert(
+                'Sign Out Failed',
+                'Could not sign out cleanly. Please try again.'
+              );
+            }
           },
         },
       ]
@@ -96,14 +104,16 @@ export default function ProfileScreen() {
         <ScreenHeader title="Profile" subtitle="Account & care preferences" />
 
         <View style={styles.profileCard}>
-          <UserAvatar name={user?.fullName ?? 'Alex Morgan'} size={66} />
+          <UserAvatar
+            name={user?.fullName ?? 'Pet Parent'}
+            photoURL={user?.photoURL}
+            size={66}
+          />
           <View style={styles.profileInfo}>
-            <Text style={styles.name}>{user?.fullName ?? 'Alex Morgan'}</Text>
-            <Text style={styles.email}>
-              {user?.email ?? 'alex.morgan@petpal.demo'}
-            </Text>
+            <Text style={styles.name}>{user?.fullName ?? 'Pet Parent'}</Text>
+            <Text style={styles.email}>{user?.email || 'Not signed in'}</Text>
             <View style={styles.badgeWrap}>
-              <Badge label="Local SQLite + Demo Auth" tone="info" />
+              <Badge label="Google • Firebase Auth" tone="success" />
             </View>
           </View>
         </View>
@@ -195,12 +205,13 @@ export default function ProfileScreen() {
           variant="outline"
           iconName="log-out-outline"
           onPress={handleLogout}
+          loading={authSubmitting}
           fullWidth
           style={styles.logoutBtn}
         />
 
         <Text style={styles.versionNote}>
-          PetPal Connect • Phase 2 (Local SQLite Pet Care)
+          PlayWithPet • Firebase Auth + Local SQLite Pet Care
         </Text>
       </ScrollView>
     </SafeAreaView>

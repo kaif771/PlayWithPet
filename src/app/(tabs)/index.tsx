@@ -146,11 +146,15 @@ export default function HomeDashboardScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <UserAvatar name={user?.fullName ?? 'Alex Morgan'} size={46} />
+            <UserAvatar
+              name={user?.fullName ?? 'Pet Parent'}
+              photoURL={user?.photoURL}
+              size={46}
+            />
             <View style={styles.greetingCol}>
               <Text style={styles.greeting}>Good morning!</Text>
               <Text style={styles.userName} numberOfLines={1}>
-                {user?.fullName ?? 'Alex Morgan'}
+                {user?.fullName ?? 'Pet Parent'}
               </Text>
             </View>
           </View>

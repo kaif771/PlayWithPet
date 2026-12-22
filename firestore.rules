@@ -1,0 +1,147 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function hasNoPasswordFields(data) {
+      return !data.keys().hasAny(['password', 'passwordHash', 'salt']);
+    }
+
+    function isValidLocalMediaOrNull(media) {
+      return media == null
+        || (media is map
+          && media.storageType == 'LOCAL'
+          && media.uploadStatus == 'NOT_UPLOADED'
+          && media.localUri is string);
+    }
+
+    // Private User Profile: users/{uid}
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.uid == uid
+        && request.resource.data.provider is string
+        && request.resource.data.accountStatus in ['active', 'pending_review']
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(uid)
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+
+      // Private Pet Profiles: users/{uid}/pets/{petId}
+      match /pets/{petId} {
+        allow read: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && request.resource.data.id == petId
+          && request.resource.data.ownerUid == uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.species is string
+          && request.resource.data.breed is string
+          && (!('photoMedia' in request.resource.data)
+              || isValidLocalMediaOrNull(request.resource.data.photoMedia));
+
+        allow delete: if isOwner(uid);
+
+        // Private Health Records: users/{uid}/pets/{petId}/healthRecords/{recordId}
+        match /healthRecords/{recordId} {
+          allow read: if isOwner(uid);
+
+          allow create, update: if isOwner(uid)
+            && request.resource.data.id == recordId
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.petId == petId
+            && request.resource.data.title is string
+            && request.resource.data.title.size() > 0
+            && request.resource.data.recordType is string
+            && request.resource.data.date is string
+            && (!('attachmentMedia' in request.resource.data)
+                || isValidLocalMediaOrNull(request.resource.data.attachmentMedia));
+
+          allow delete: if isOwner(uid);
+        }
+
+        // Private Vaccinations: users/{uid}/pets/{petId}/vaccinations/{vaccinationId}
+        match /vaccinations/{vaccinationId} {
+          allow read: if isOwner(uid);
+
+          allow create, update: if isOwner(uid)
+            && request.resource.data.id == vaccinationId
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.petId == petId
+            && request.resource.data.vaccineName is string
+            && request.resource.data.vaccineName.size() > 0
+            && request.resource.data.administeredDate is string;
+
+          allow delete: if isOwner(uid);
+        }
+
+        // Private Medications: users/{uid}/pets/{petId}/medications/{medicationId}
+        match /medications/{medicationId} {
+          allow read: if isOwner(uid);
+
+          allow create, update: if isOwner(uid)
+            && request.resource.data.id == medicationId
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.petId == petId
+            && request.resource.data.medicationName is string
+            && request.resource.data.medicationName.size() > 0
+            && request.resource.data.dosage is string;
+
+          allow delete: if isOwner(uid);
+        }
+
+        // Private Appointments: users/{uid}/pets/{petId}/appointments/{appointmentId}
+        match /appointments/{appointmentId} {
+          allow read: if isOwner(uid);
+
+          allow create, update: if isOwner(uid)
+            && request.resource.data.id == appointmentId
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.petId == petId
+            && request.resource.data.appointmentTitle is string
+            && request.resource.data.appointmentTitle.size() > 0
+            && request.resource.data.appointmentDate is string;
+
+          allow delete: if isOwner(uid);
+        }
+      }
+    }
+
+    // Future Text-Based Community & Public Listing Collections (disabled in Phase 1).
+    // On Firebase Spark, these collections store text-only documents; in a future
+    // phase, restrict reads to active/approved listings and writes to verified authors.
+    match /communityPosts/{postId} {
+      allow read, write: if false;
+    }
+
+    match /adoptionListings/{listingId} {
+      allow read, write: if false;
+    }
+
+    match /lostFoundListings/{listingId} {
+      allow read, write: if false;
+    }
+
+    // Deny all other paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

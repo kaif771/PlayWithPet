@@ -1,8 +1,8 @@
-# PetPal Connect
+# PlayWithPet
 
 > *Every Pet Deserves a Happy Life.*
 
-PetPal Connect is an all-in-one pet care and pet-owner community mobile application built with React Native, Expo, Expo Router, and TypeScript.
+PlayWithPet is an all-in-one pet care and pet-owner community mobile application built with React Native, Expo, Expo Router, and TypeScript.
 
 ## Overview
 
