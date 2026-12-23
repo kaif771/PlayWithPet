@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const DATABASE_SCHEMA_VERSION = 1;
+export const DATABASE_SCHEMA_VERSION = 2;
 
 export async function runMigrations(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA foreign_keys = ON;');
@@ -114,6 +114,26 @@ export async function runMigrations(db: SQLiteDatabase): Promise<void> {
 
         CREATE INDEX IF NOT EXISTS idx_appointments_pet_date
           ON appointments(petId, appointmentDate ASC, appointmentTime ASC);
+      `);
+    }
+
+    if (currentVersion < 2) {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS migration_sync_state (
+          entityType TEXT NOT NULL,
+          recordId TEXT NOT NULL,
+          ownerUid TEXT NOT NULL,
+          petId TEXT,
+          payloadHash TEXT NOT NULL,
+          syncStatus TEXT NOT NULL,
+          lastError TEXT,
+          lastAttemptAt TEXT NOT NULL,
+          lastSyncedAt TEXT,
+          PRIMARY KEY (entityType, recordId, ownerUid)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_migration_sync_owner_status
+          ON migration_sync_state(ownerUid, syncStatus);
       `);
     }
 

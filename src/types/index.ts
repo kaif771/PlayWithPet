@@ -3,7 +3,9 @@ export * from './firestore';
 export * from './healthRecord';
 export * from './media';
 export * from './medication';
+export * from './migration';
 export * from './pet';
+export * from './service';
 export * from './vaccination';
 
 import type { PetType } from './pet';
@@ -20,28 +22,6 @@ export interface Reminder {
   dueLabel: string;
   completed: boolean;
   routeTarget?: 'vaccinations' | 'appointments' | 'medications';
-}
-
-export type ServiceCategory =
-  | 'All'
-  | 'Veterinarians'
-  | 'Grooming'
-  | 'Pet Stores'
-  | 'Parks';
-
-export interface ServiceItem {
-  id: string;
-  name: string;
-  category: Exclude<ServiceCategory, 'All'>;
-  rating: number;
-  reviewCount: number;
-  areaLabel: string;
-  hoursLabel: string;
-  phone: string;
-  address: string;
-  description: string;
-  highlights: string[];
-  isSample: true;
 }
 
 export type PostCategory =

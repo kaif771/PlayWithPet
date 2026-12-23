@@ -1,47 +1,44 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/common/Badge';
 import { Palette } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
-import { ServiceItem } from '@/types';
+import {
+  formatDistanceLabel,
+  getServiceCategoryDefinition,
+} from '@/services/serviceDiscoveryCore';
+import type { ServiceProvider } from '@/types';
 
 interface ServiceCardProps {
-  service: ServiceItem;
+  provider: ServiceProvider;
   onPress: () => void;
   compact?: boolean;
 }
 
-function getCategoryStyle(category: ServiceItem['category']): {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  bg: string;
-  color: string;
-} {
-  switch (category) {
-    case 'Veterinarians':
-      return { icon: 'medkit', bg: Palette.primarySoft, color: Palette.primary };
-    case 'Grooming':
-      return { icon: 'cut', bg: Palette.accentSoft, color: '#D97724' };
-    case 'Pet Stores':
-      return { icon: 'bag-handle', bg: Palette.infoSoft, color: Palette.info };
-    case 'Parks':
-      return { icon: 'leaf', bg: Palette.successSoft, color: Palette.success };
-  }
-}
-
 export function ServiceCard({
-  service,
+  provider,
   onPress,
   compact = false,
 }: ServiceCardProps) {
-  const catStyle = getCategoryStyle(service.category);
+  const categoryDef = getServiceCategoryDefinition(provider.categoryId);
+  const distanceLabel = formatDistanceLabel(provider.distanceKm);
+  const locationText =
+    provider.location.address ||
+    provider.location.areaLabel ||
+    provider.location.city ||
+    null;
+  const hasGenuineRating =
+    Boolean(provider.reviewSummary) &&
+    (provider.reviewSummary?.reviewCount ?? 0) > 0;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`View details for ${service.name}`}
+      accessibilityLabel={`View details for ${provider.name}`}
       style={({ pressed }) => [
         styles.card,
         compact && styles.compactCard,
@@ -49,36 +46,106 @@ export function ServiceCard({
       ]}
     >
       <View style={styles.headerRow}>
-        <View style={[styles.iconBox, { backgroundColor: catStyle.bg }]}>
-          <Ionicons name={catStyle.icon} size={22} color={catStyle.color} />
-        </View>
+        {provider.profileImageUrl ? (
+          <Image
+            source={{ uri: provider.profileImageUrl }}
+            style={styles.avatarImage}
+            contentFit="cover"
+          />
+        ) : (
+          <View
+            style={[styles.iconBox, { backgroundColor: categoryDef.softBg }]}
+          >
+            <Ionicons
+              name={categoryDef.iconName}
+              size={22}
+              color={categoryDef.accentColor}
+            />
+          </View>
+        )}
+
         <View style={styles.titleCol}>
           <View style={styles.titleTop}>
             <Text style={styles.name} numberOfLines={1}>
-              {service.name}
+              {provider.name}
             </Text>
-            <View style={styles.ratingPill}>
-              <Ionicons name="star" size={12} color="#E69B3A" />
-              <Text style={styles.ratingText}>{service.rating.toFixed(1)}</Text>
-            </View>
+            {hasGenuineRating && provider.reviewSummary ? (
+              <View style={styles.ratingPill}>
+                <Ionicons name="star" size={12} color="#E69B3A" />
+                <Text style={styles.ratingText}>
+                  {provider.reviewSummary.averageRating.toFixed(1)} (
+                  {provider.reviewSummary.reviewCount})
+                </Text>
+              </View>
+            ) : null}
           </View>
-          <Text style={styles.areaText} numberOfLines={1}>
-            {service.areaLabel}
-          </Text>
+
+          <View style={styles.badgeRow}>
+            <Badge label={provider.categoryLabel} tone="neutral" />
+            {distanceLabel ? (
+              <Badge label={distanceLabel} tone="info" />
+            ) : null}
+          </View>
         </View>
       </View>
 
-      {!compact ? (
+      {!compact && provider.description ? (
         <Text style={styles.description} numberOfLines={2}>
-          {service.description}
+          {provider.description}
         </Text>
       ) : null}
 
+      <View style={styles.metaList}>
+        {locationText ? (
+          <View style={styles.metaRow}>
+            <Ionicons
+              name="location-outline"
+              size={14}
+              color={Palette.mutedText}
+            />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {locationText}
+            </Text>
+          </View>
+        ) : null}
+
+        {provider.phone ? (
+          <View style={styles.metaRow}>
+            <Ionicons
+              name="call-outline"
+              size={14}
+              color={Palette.mutedText}
+            />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {provider.phone}
+            </Text>
+          </View>
+        ) : null}
+
+        {provider.openingHours ? (
+          <View style={styles.metaRow}>
+            <Ionicons
+              name="time-outline"
+              size={14}
+              color={Palette.mutedText}
+            />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {provider.openingHours}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
       <View style={styles.footerRow}>
-        <Badge label={service.category} tone="neutral" />
-        <Text style={styles.hoursText} numberOfLines={1}>
-          {service.hoursLabel}
-        </Text>
+        {provider.featured ? (
+          <Badge label="Featured" tone="accent" />
+        ) : (
+          <View />
+        )}
+        <View style={styles.viewDetailsRow}>
+          <Text style={styles.viewDetailsText}>View Details</Text>
+          <Ionicons name="chevron-forward" size={16} color={Palette.primary} />
+        </View>
       </View>
     </Pressable>
   );
@@ -91,10 +158,11 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     borderWidth: 1,
     borderColor: Palette.border,
+    minHeight: 112,
     ...Shadows.card,
   },
   compactCard: {
-    padding: Spacing.md,
+    padding: Spacing.md + 2,
   },
   pressed: {
     opacity: 0.92,
@@ -103,9 +171,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  avatarImage: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.md,
+    marginRight: Spacing.md,
+    backgroundColor: Palette.background,
+  },
   iconBox: {
-    width: 46,
-    height: 46,
+    width: 48,
+    height: 48,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -113,6 +188,7 @@ const styles = StyleSheet.create({
   },
   titleCol: {
     flex: 1,
+    gap: Spacing.xs,
   },
   titleTop: {
     flexDirection: 'row',
@@ -124,6 +200,11 @@ const styles = StyleSheet.create({
     ...Typography.cardTitle,
     color: Palette.charcoal,
     flex: 1,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs + 2,
   },
   ratingPill: {
     flexDirection: 'row',
@@ -138,27 +219,43 @@ const styles = StyleSheet.create({
     ...Typography.micro,
     color: '#9A5B0A',
   },
-  areaText: {
-    ...Typography.caption,
-    color: Palette.mutedText,
-    marginTop: 2,
-  },
   description: {
     ...Typography.body,
     color: Palette.secondaryText,
     marginTop: Spacing.sm + 2,
+  },
+  metaList: {
+    marginTop: Spacing.sm + 2,
+    gap: Spacing.xs,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  metaText: {
+    ...Typography.caption,
+    color: Palette.mutedText,
+    flex: 1,
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: Spacing.md,
-    gap: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Palette.border,
   },
-  hoursText: {
+  viewDetailsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    minHeight: 28,
+  },
+  viewDetailsText: {
     ...Typography.caption,
-    color: Palette.mutedText,
-    flex: 1,
-    textAlign: 'right',
+    fontWeight: '700',
+    color: Palette.primary,
   },
 });

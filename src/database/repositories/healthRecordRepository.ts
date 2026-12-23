@@ -34,6 +34,14 @@ function mapHealthRecordRow(row: HealthRecordRow): HealthRecord {
   };
 }
 
+export async function getAllHealthRecords(): Promise<HealthRecord[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<HealthRecordRow>(
+    'SELECT * FROM health_records ORDER BY date DESC, createdAt DESC;'
+  );
+  return rows.map(mapHealthRecordRow);
+}
+
 export async function getHealthRecordsByPet(
   petId: string
 ): Promise<HealthRecord[]> {

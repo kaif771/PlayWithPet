@@ -22,6 +22,13 @@ import {
   signOutUser,
   subscribeToAuthChanges,
 } from '@/services/authService';
+import {
+  getCloudBackupPreview,
+  getCloudSyncSummary,
+  retryFailedCloudBackup,
+  runCloudBackupMigration,
+  RunBackupRequestOptions,
+} from '@/services/cloudMigrationService';
 import { deleteManagedMediaFile } from '@/services/imageService';
 import {
   cancelMultipleNotifications,
@@ -38,6 +45,7 @@ import {
 import {
   Appointment,
   AppointmentStatus,
+  CloudSyncSummary,
   CommunityPost,
   CreateAppointmentInput,
   CreateHealthRecordInput,
@@ -46,6 +54,9 @@ import {
   CreateVaccinationInput,
   HealthRecord,
   Medication,
+  MigrationPreview,
+  MigrationProgress,
+  MigrationRunResult,
   Pet,
   PetType,
   PostCategory,
@@ -100,7 +111,21 @@ interface AppContextValue {
   posts: CommunityPost[];
   notificationsEnabled: boolean;
   notificationPermissionGranted: boolean;
+  cloudSyncSummary: CloudSyncSummary | null;
+  migrationRunning: boolean;
+  migrationProgress: MigrationProgress | null;
+  lastMigrationResult: MigrationRunResult | null;
+  migrationError: string | null;
   refreshHealthData: () => Promise<void>;
+  refreshCloudSyncSummary: () => Promise<void>;
+  loadCloudBackupPreview: (includeDemoPets?: boolean) => Promise<MigrationPreview | null>;
+  startCloudBackup: (
+    options?: Omit<RunBackupRequestOptions, 'onProgress'>
+  ) => Promise<MigrationRunResult>;
+  retryFailedCloudBackupRecords: (
+    options?: Omit<RunBackupRequestOptions, 'retryFailedOnly' | 'onProgress'>
+  ) => Promise<MigrationRunResult>;
+  clearMigrationError: () => void;
   completeOnboarding: () => Promise<void>;
   resetOnboarding: () => Promise<void>;
   clearAuthError: () => void;
@@ -222,6 +247,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [notificationPermissionGranted, setNotificationPermissionGranted] =
     useState(false);
+  const [cloudSyncSummary, setCloudSyncSummary] =
+    useState<CloudSyncSummary | null>(null);
+  const [migrationRunning, setMigrationRunning] = useState(false);
+  const [migrationProgress, setMigrationProgress] =
+    useState<MigrationProgress | null>(null);
+  const [lastMigrationResult, setLastMigrationResult] =
+    useState<MigrationRunResult | null>(null);
+  const [migrationError, setMigrationError] = useState<string | null>(null);
 
   const loadDatabaseState = useCallback(async () => {
     const [allPets, allVacs, allMeds, allAppts] = await Promise.all([
@@ -317,6 +350,114 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshHealthData = useCallback(async () => {
     await loadDatabaseState();
   }, [loadDatabaseState]);
+
+  const refreshCloudSyncSummary = useCallback(async () => {
+    if (!firebaseUser?.uid) {
+      setCloudSyncSummary(null);
+      return;
+    }
+    try {
+      const summary = await getCloudSyncSummary(firebaseUser.uid);
+      setCloudSyncSummary(summary);
+    } catch {
+      // Non-blocking if SQLite is still initializing
+    }
+  }, [firebaseUser?.uid]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    if (!firebaseUser?.uid) {
+      setCloudSyncSummary(null);
+      setMigrationProgress(null);
+      setLastMigrationResult(null);
+      setMigrationError(null);
+      return;
+    }
+    refreshCloudSyncSummary();
+  }, [isHydrated, firebaseUser?.uid, refreshCloudSyncSummary]);
+
+  const loadCloudBackupPreview = useCallback(
+    async (includeDemoPets = true): Promise<MigrationPreview | null> => {
+      if (!firebaseUser?.uid) return null;
+      return getCloudBackupPreview(firebaseUser.uid, includeDemoPets);
+    },
+    [firebaseUser?.uid]
+  );
+
+  const clearMigrationError = useCallback(() => {
+    setMigrationError(null);
+  }, []);
+
+  const executeBackupFlow = useCallback(
+    async (
+      runner: (
+        opts: RunBackupRequestOptions
+      ) => Promise<MigrationRunResult>,
+      options: Omit<RunBackupRequestOptions, 'onProgress' | 'retryFailedOnly'> = {}
+    ): Promise<MigrationRunResult> => {
+      if (migrationRunning) {
+        const msg =
+          'A cloud backup is already in progress. Please wait for it to finish.';
+        setMigrationError(msg);
+        throw new Error(msg);
+      }
+      setMigrationRunning(true);
+      setMigrationError(null);
+      setMigrationProgress({
+        phase: 'preparing_backup',
+        message: 'Preparing local backup...',
+        processed: 0,
+        total: 1,
+      });
+      try {
+        const result = await runner({
+          ...options,
+          onProgress: (progress) => setMigrationProgress(progress),
+        });
+        setLastMigrationResult(result);
+        if (result.errorMessage && result.failedCount > 0) {
+          setMigrationError(result.errorMessage);
+        }
+        await refreshCloudSyncSummary();
+        return result;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Unable to complete Cloud Backup right now.';
+        setMigrationError(msg);
+        setMigrationProgress({
+          phase: 'error',
+          message: msg,
+          processed: 0,
+          total: 1,
+        });
+        throw err;
+      } finally {
+        setMigrationRunning(false);
+      }
+    },
+    [migrationRunning, refreshCloudSyncSummary]
+  );
+
+  const startCloudBackup = useCallback(
+    async (
+      options: Omit<RunBackupRequestOptions, 'onProgress'> = {}
+    ): Promise<MigrationRunResult> =>
+      executeBackupFlow(runCloudBackupMigration, options),
+    [executeBackupFlow]
+  );
+
+  const retryFailedCloudBackupRecords = useCallback(
+    async (
+      options: Omit<
+        RunBackupRequestOptions,
+        'retryFailedOnly' | 'onProgress'
+      > = {}
+    ): Promise<MigrationRunResult> =>
+      executeBackupFlow(retryFailedCloudBackup, options),
+    [executeBackupFlow]
+  );
 
   const completeOnboarding = useCallback(async () => {
     setHasCompletedOnboarding(true);
@@ -942,7 +1083,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       posts,
       notificationsEnabled,
       notificationPermissionGranted,
+      cloudSyncSummary,
+      migrationRunning,
+      migrationProgress,
+      lastMigrationResult,
+      migrationError,
       refreshHealthData,
+      refreshCloudSyncSummary,
+      loadCloudBackupPreview,
+      startCloudBackup,
+      retryFailedCloudBackupRecords,
+      clearMigrationError,
       completeOnboarding,
       resetOnboarding,
       clearAuthError,
@@ -989,7 +1140,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       posts,
       notificationsEnabled,
       notificationPermissionGranted,
+      cloudSyncSummary,
+      migrationRunning,
+      migrationProgress,
+      lastMigrationResult,
+      migrationError,
       refreshHealthData,
+      refreshCloudSyncSummary,
+      loadCloudBackupPreview,
+      startCloudBackup,
+      retryFailedCloudBackupRecords,
+      clearMigrationError,
       completeOnboarding,
       resetOnboarding,
       clearAuthError,

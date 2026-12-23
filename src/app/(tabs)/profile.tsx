@@ -27,12 +27,30 @@ export default function ProfileScreen() {
     pets,
     notificationsEnabled,
     notificationPermissionGranted,
+    cloudSyncSummary,
     authSubmitting,
     toggleNotifications,
     signOutAccount,
     resetOnboarding,
     restoreDemoPet,
   } = useApp();
+
+  const backupSubtitle = React.useMemo(() => {
+    if (!cloudSyncSummary || cloudSyncSummary.status === 'never_backed_up') {
+      return 'Back up SQLite pet records to Firestore';
+    }
+    if (cloudSyncSummary.failedCount > 0) {
+      return `${cloudSyncSummary.failedCount} failed • Tap to review & retry`;
+    }
+    if (cloudSyncSummary.conflictCount > 0) {
+      return `${cloudSyncSummary.conflictCount} conflict(s) detected • Tap to review`;
+    }
+    if (cloudSyncSummary.lastSuccessAt) {
+      const formatted = new Date(cloudSyncSummary.lastSuccessAt).toLocaleDateString();
+      return `Last backup: ${formatted} • ${cloudSyncSummary.syncedCount} synced`;
+    }
+    return 'Synced with Cloud Firestore';
+  }, [cloudSyncSummary]);
 
   const handleSettingsPress = () => {
     Alert.alert(
@@ -132,6 +150,27 @@ export default function ProfileScreen() {
                 {pets.length} {pets.length === 1 ? 'pet profile' : 'pet profiles'}
               </Text>
             </View>
+            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+          </Pressable>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            onPress={() => router.push('/cloud-backup')}
+            style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+          >
+            <View style={[styles.menuIcon, { backgroundColor: Palette.infoSoft }]}>
+              <Ionicons name="cloud-upload-outline" size={19} color={Palette.info} />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Cloud Backup & Sync</Text>
+              <Text style={styles.menuSubtitle}>{backupSubtitle}</Text>
+            </View>
+            {cloudSyncSummary && cloudSyncSummary.failedCount > 0 ? (
+              <Badge label={`${cloudSyncSummary.failedCount} Failed`} tone="warning" />
+            ) : cloudSyncSummary?.status === 'synced' ? (
+              <Badge label="Synced" tone="success" />
+            ) : null}
             <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
           </Pressable>
 

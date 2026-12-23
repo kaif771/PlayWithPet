@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
-  Alert,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -14,29 +14,37 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { Palette } from '@/constants/colors';
 import { Radius, Spacing, Typography } from '@/constants/spacing';
-import { ServiceItem } from '@/types';
+import {
+  buildDirectionsUrl,
+  formatDistanceLabel,
+  formatPhoneForDialer,
+} from '@/services/serviceDiscoveryCore';
+import type { ServiceProvider } from '@/types';
 
 interface ServiceDetailModalProps {
-  service: ServiceItem | null;
+  provider: ServiceProvider | null;
   onClose: () => void;
 }
 
 export function ServiceDetailModal({
-  service,
+  provider,
   onClose,
 }: ServiceDetailModalProps) {
-  if (!service) return null;
+  if (!provider) return null;
 
-  const handlePreviewInquiry = () => {
-    Alert.alert(
-      'Demo Directory Preview',
-      `${service.name} is illustrative sample data for Phase 1. Live booking and maps will be added in a future phase.`
-    );
-  };
+  const dialerUrl = formatPhoneForDialer(provider.phone);
+  const directionsUrl = buildDirectionsUrl(provider.location);
+  const distanceLabel = formatDistanceLabel(provider.distanceKm);
+  const locationText =
+    provider.location.address ||
+    [provider.location.areaLabel, provider.location.city]
+      .filter(Boolean)
+      .join(', ') ||
+    null;
 
   return (
     <Modal
-      visible={Boolean(service)}
+      visible={Boolean(provider)}
       animationType="slide"
       transparent
       onRequestClose={onClose}
@@ -44,8 +52,12 @@ export function ServiceDetailModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Badge label={service.category} tone="primary" />
-            <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close service detail">
+            <Badge label={provider.categoryLabel} tone="primary" />
+            <Pressable
+              onPress={onClose}
+              hitSlop={8}
+              accessibilityLabel="Close service detail"
+            >
               <Ionicons name="close" size={24} color={Palette.charcoal} />
             </Pressable>
           </View>
@@ -54,61 +66,90 @@ export function ServiceDetailModal({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.body}
           >
-            <Text style={styles.title}>{service.name}</Text>
+            <Text style={styles.title}>{provider.name}</Text>
 
-            <View style={styles.ratingRow}>
-              <Ionicons name="star" size={16} color="#E69B3A" />
-              <Text style={styles.ratingValue}>{service.rating.toFixed(1)}</Text>
-              <Text style={styles.reviewText}>
-                ({service.reviewCount} illustrative reviews)
-              </Text>
-            </View>
+            {provider.reviewSummary && provider.reviewSummary.reviewCount > 0 ? (
+              <View style={styles.ratingRow}>
+                <Ionicons name="star" size={16} color="#E69B3A" />
+                <Text style={styles.ratingValue}>
+                  {provider.reviewSummary.averageRating.toFixed(1)}
+                </Text>
+                <Text style={styles.reviewText}>
+                  ({provider.reviewSummary.reviewCount} verified reviews)
+                </Text>
+              </View>
+            ) : null}
 
-            <View style={styles.sampleNotice}>
-              <Ionicons name="information-circle-outline" size={18} color={Palette.info} />
-              <Text style={styles.sampleNoticeText}>
-                Sample listing only — ratings, hours, and locations are mock placeholders.
-              </Text>
-            </View>
+            {distanceLabel ? (
+              <Text style={styles.distanceText}>{distanceLabel}</Text>
+            ) : null}
 
-            <Text style={styles.description}>{service.description}</Text>
+            {provider.description ? (
+              <Text style={styles.description}>{provider.description}</Text>
+            ) : null}
 
             <View style={styles.infoCard}>
-              <View style={styles.infoRow}>
-                <Ionicons name="time-outline" size={18} color={Palette.primary} />
-                <Text style={styles.infoText}>{service.hoursLabel}</Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Ionicons name="location-outline" size={18} color={Palette.primary} />
-                <Text style={styles.infoText}>{service.address}</Text>
-              </View>
-              <View style={styles.infoRow}>
-                <Ionicons name="call-outline" size={18} color={Palette.primary} />
-                <Text style={styles.infoText}>{service.phone}</Text>
-              </View>
-            </View>
-
-            <Text style={styles.sectionLabel}>Featured Services</Text>
-            <View style={styles.highlightsWrap}>
-              {service.highlights.map((item) => (
-                <View key={item} style={styles.highlightChip}>
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={15}
-                    color={Palette.success}
-                  />
-                  <Text style={styles.highlightText}>{item}</Text>
+              {provider.openingHours ? (
+                <View style={styles.infoRow}>
+                  <Ionicons name="time-outline" size={18} color={Palette.primary} />
+                  <Text style={styles.infoText}>{provider.openingHours}</Text>
                 </View>
-              ))}
+              ) : null}
+              {locationText ? (
+                <View style={styles.infoRow}>
+                  <Ionicons
+                    name="location-outline"
+                    size={18}
+                    color={Palette.primary}
+                  />
+                  <Text style={styles.infoText}>{locationText}</Text>
+                </View>
+              ) : null}
+              {provider.phone ? (
+                <View style={styles.infoRow}>
+                  <Ionicons name="call-outline" size={18} color={Palette.primary} />
+                  <Text style={styles.infoText}>{provider.phone}</Text>
+                </View>
+              ) : null}
             </View>
 
-            <AppButton
-              title="Preview Contact Info"
-              iconName="calendar-outline"
-              onPress={handlePreviewInquiry}
-              fullWidth
-              style={styles.ctaButton}
-            />
+            {provider.servicesOffered.length > 0 ? (
+              <>
+                <Text style={styles.sectionLabel}>Available Services</Text>
+                <View style={styles.highlightsWrap}>
+                  {provider.servicesOffered.map((item) => (
+                    <View key={item} style={styles.highlightChip}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={15}
+                        color={Palette.success}
+                      />
+                      <Text style={styles.highlightText}>{item}</Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            ) : null}
+
+            <View style={styles.actionsRow}>
+              {dialerUrl ? (
+                <AppButton
+                  title="Call"
+                  iconName="call-outline"
+                  onPress={() => Linking.openURL(dialerUrl)}
+                  style={styles.actionBtn}
+                />
+              ) : null}
+              {directionsUrl ? (
+                <AppButton
+                  title="Directions"
+                  variant="secondary"
+                  iconName="navigate-outline"
+                  onPress={() => Linking.openURL(directionsUrl)}
+                  style={styles.actionBtn}
+                />
+              ) : null}
+            </View>
           </ScrollView>
         </View>
       </View>
@@ -160,19 +201,11 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Palette.mutedText,
   },
-  sampleNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Palette.infoSoft,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    marginTop: Spacing.md,
-  },
-  sampleNoticeText: {
+  distanceText: {
     ...Typography.caption,
-    color: '#1E40AF',
-    flex: 1,
+    color: Palette.info,
+    fontWeight: '700',
+    marginTop: Spacing.xs,
   },
   description: {
     ...Typography.body,
@@ -222,7 +255,12 @@ const styles = StyleSheet.create({
     color: '#1F6E4E',
     fontWeight: '600',
   },
-  ctaButton: {
+  actionsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
     marginTop: Spacing.xl,
+  },
+  actionBtn: {
+    flex: 1,
   },
 });

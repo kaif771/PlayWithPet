@@ -19,7 +19,11 @@ function AuthNavigationGuard({ children }: { children: React.ReactNode }) {
     useApp();
 
   const rootSegment = segments[0];
-  const isProtectedRoute = rootSegment === '(tabs)' || rootSegment === 'pet';
+  const isProtectedRoute =
+    rootSegment === '(tabs)' ||
+    rootSegment === 'pet' ||
+    rootSegment === 'cloud-backup' ||
+    rootSegment === 'service';
   const isAuthRoute = rootSegment === '(auth)';
 
   useEffect(() => {
@@ -90,6 +94,14 @@ export default function RootLayout() {
             <Stack.Screen name="onboarding/index" />
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="cloud-backup"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="service/[id]"
+              options={{ animation: 'slide_from_right' }}
+            />
             <Stack.Screen
               name="pet/add"
               options={{ animation: 'slide_from_bottom' }}

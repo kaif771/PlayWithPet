@@ -14,16 +14,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PetCard } from '@/components/cards/PetCard';
 import { PostCard } from '@/components/cards/PostCard';
 import { ReminderCard } from '@/components/cards/ReminderCard';
-import { ServiceCard } from '@/components/cards/ServiceCard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { CommentsModal } from '@/components/modals/CommentsModal';
-import { ServiceDetailModal } from '@/components/modals/ServiceDetailModal';
 import { Palette } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
-import { MOCK_SERVICES } from '@/data/mockServices';
-import { CommunityPost, Reminder, ServiceItem } from '@/types';
+import { CommunityPost, Reminder } from '@/types';
 
 interface QuickActionItem {
   id: string;
@@ -47,9 +44,6 @@ export default function HomeDashboardScreen() {
     toggleReminderCompleted,
   } = useApp();
 
-  const [selectedService, setSelectedService] = useState<ServiceItem | null>(
-    null
-  );
   const [activeCommentPostId, setActiveCommentPostId] = useState<string | null>(
     null
   );
@@ -62,7 +56,6 @@ export default function HomeDashboardScreen() {
 
   const pendingReminderCount = reminders.filter((r) => !r.completed).length;
   const previewPosts = posts.slice(0, 2);
-  const previewServices = MOCK_SERVICES.slice(0, 2);
   const activeCommentPost: CommunityPost | null =
     posts.find((p) => p.id === activeCommentPostId) ?? null;
 
@@ -297,12 +290,12 @@ export default function HomeDashboardScreen() {
           ))}
         </View>
 
-        {/* Sample Services Preview */}
+        {/* Local Pet Services Entry */}
         <View style={[styles.sectionHeader, styles.sectionTitleSpacing]}>
           <View>
-            <Text style={styles.sectionTitle}>Care Services Preview</Text>
+            <Text style={styles.sectionTitle}>Local Pet Services</Text>
             <Text style={styles.sampleCaption}>
-              Illustrative sample listings (not live location availability)
+              Vets, grooming, boarding, emergency care & more
             </Text>
           </View>
           <Pressable
@@ -312,22 +305,14 @@ export default function HomeDashboardScreen() {
             <Text style={styles.sectionAction}>Explore</Text>
           </Pressable>
         </View>
-        <View style={styles.stackGap}>
-          {previewServices.map((service) => (
-            <ServiceCard
-              key={service.id}
-              service={service}
-              compact
-              onPress={() => setSelectedService(service)}
-            />
-          ))}
-        </View>
+        <EmptyState
+          iconName="compass-outline"
+          title="Explore Local Pet Services"
+          description="Browse 8 verified care categories, search by service or neighborhood, and check distances with optional foreground location."
+          actionLabel="Open Pet Services"
+          onAction={() => router.push('/(tabs)/services')}
+        />
       </ScrollView>
-
-      <ServiceDetailModal
-        service={selectedService}
-        onClose={() => setSelectedService(null)}
-      />
 
       <CommentsModal
         post={activeCommentPost}

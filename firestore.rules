@@ -23,6 +23,18 @@ service cloud.firestore {
           && media.localUri is string);
     }
 
+    function hasValidOwnedCreateTimestamps(data) {
+      return data.localCreatedAt is string
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function hasValidOwnedUpdateTimestamps(data, existing) {
+      return data.localCreatedAt == existing.localCreatedAt
+        && data.createdAt == existing.createdAt
+        && data.updatedAt == request.time;
+    }
+
     // Private User Profile: users/{uid}
     match /users/{uid} {
       allow read: if isOwner(uid);
@@ -47,13 +59,28 @@ service cloud.firestore {
       match /pets/{petId} {
         allow read: if isOwner(uid);
 
-        allow create, update: if isOwner(uid)
+        allow create: if isOwner(uid)
+          && hasNoPasswordFields(request.resource.data)
           && request.resource.data.id == petId
           && request.resource.data.ownerUid == uid
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.species is string
           && request.resource.data.breed is string
+          && hasValidOwnedCreateTimestamps(request.resource.data)
+          && (!('photoMedia' in request.resource.data)
+              || isValidLocalMediaOrNull(request.resource.data.photoMedia));
+
+        allow update: if isOwner(uid)
+          && hasNoPasswordFields(request.resource.data)
+          && request.resource.data.id == petId
+          && request.resource.data.ownerUid == uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.species is string
+          && request.resource.data.breed is string
+          && hasValidOwnedUpdateTimestamps(request.resource.data, resource.data)
           && (!('photoMedia' in request.resource.data)
               || isValidLocalMediaOrNull(request.resource.data.photoMedia));
 
@@ -63,7 +90,8 @@ service cloud.firestore {
         match /healthRecords/{recordId} {
           allow read: if isOwner(uid);
 
-          allow create, update: if isOwner(uid)
+          allow create: if isOwner(uid)
+            && hasNoPasswordFields(request.resource.data)
             && request.resource.data.id == recordId
             && request.resource.data.ownerUid == uid
             && request.resource.data.petId == petId
@@ -71,6 +99,22 @@ service cloud.firestore {
             && request.resource.data.title.size() > 0
             && request.resource.data.recordType is string
             && request.resource.data.date is string
+            && hasValidOwnedCreateTimestamps(request.resource.data)
+            && (!('attachmentMedia' in request.resource.data)
+                || isValidLocalMediaOrNull(request.resource.data.attachmentMedia));
+
+          allow update: if isOwner(uid)
+            && hasNoPasswordFields(request.resource.data)
+            && request.resource.data.id == recordId
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.petId == petId
+            && request.resource.data.petId == resource.data.petId
+            && request.resource.data.title is string
+            && request.resource.data.title.size() > 0
+            && request.resource.data.recordType is string
+            && request.resource.data.date is string
+            && hasValidOwnedUpdateTimestamps(request.resource.data, resource.data)
             && (!('attachmentMedia' in request.resource.data)
                 || isValidLocalMediaOrNull(request.resource.data.attachmentMedia));
 
@@ -81,13 +125,27 @@ service cloud.firestore {
         match /vaccinations/{vaccinationId} {
           allow read: if isOwner(uid);
 
-          allow create, update: if isOwner(uid)
+          allow create: if isOwner(uid)
+            && hasNoPasswordFields(request.resource.data)
             && request.resource.data.id == vaccinationId
             && request.resource.data.ownerUid == uid
             && request.resource.data.petId == petId
             && request.resource.data.vaccineName is string
             && request.resource.data.vaccineName.size() > 0
-            && request.resource.data.administeredDate is string;
+            && request.resource.data.administeredDate is string
+            && hasValidOwnedCreateTimestamps(request.resource.data);
+
+          allow update: if isOwner(uid)
+            && hasNoPasswordFields(request.resource.data)
+            && request.resource.data.id == vaccinationId
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.petId == petId
+            && request.resource.data.petId == resource.data.petId
+            && request.resource.data.vaccineName is string
+            && request.resource.data.vaccineName.size() > 0
+            && request.resource.data.administeredDate is string
+            && hasValidOwnedUpdateTimestamps(request.resource.data, resource.data);
 
           allow delete: if isOwner(uid);
         }
@@ -96,13 +154,27 @@ service cloud.firestore {
         match /medications/{medicationId} {
           allow read: if isOwner(uid);
 
-          allow create, update: if isOwner(uid)
+          allow create: if isOwner(uid)
+            && hasNoPasswordFields(request.resource.data)
             && request.resource.data.id == medicationId
             && request.resource.data.ownerUid == uid
             && request.resource.data.petId == petId
             && request.resource.data.medicationName is string
             && request.resource.data.medicationName.size() > 0
-            && request.resource.data.dosage is string;
+            && request.resource.data.dosage is string
+            && hasValidOwnedCreateTimestamps(request.resource.data);
+
+          allow update: if isOwner(uid)
+            && hasNoPasswordFields(request.resource.data)
+            && request.resource.data.id == medicationId
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.petId == petId
+            && request.resource.data.petId == resource.data.petId
+            && request.resource.data.medicationName is string
+            && request.resource.data.medicationName.size() > 0
+            && request.resource.data.dosage is string
+            && hasValidOwnedUpdateTimestamps(request.resource.data, resource.data);
 
           allow delete: if isOwner(uid);
         }
@@ -111,16 +183,64 @@ service cloud.firestore {
         match /appointments/{appointmentId} {
           allow read: if isOwner(uid);
 
-          allow create, update: if isOwner(uid)
+          allow create: if isOwner(uid)
+            && hasNoPasswordFields(request.resource.data)
             && request.resource.data.id == appointmentId
             && request.resource.data.ownerUid == uid
             && request.resource.data.petId == petId
             && request.resource.data.appointmentTitle is string
             && request.resource.data.appointmentTitle.size() > 0
-            && request.resource.data.appointmentDate is string;
+            && request.resource.data.appointmentDate is string
+            && hasValidOwnedCreateTimestamps(request.resource.data);
+
+          allow update: if isOwner(uid)
+            && hasNoPasswordFields(request.resource.data)
+            && request.resource.data.id == appointmentId
+            && request.resource.data.ownerUid == uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.petId == petId
+            && request.resource.data.petId == resource.data.petId
+            && request.resource.data.appointmentTitle is string
+            && request.resource.data.appointmentTitle.size() > 0
+            && request.resource.data.appointmentDate is string
+            && hasValidOwnedUpdateTimestamps(request.resource.data, resource.data);
 
           allow delete: if isOwner(uid);
         }
+      }
+
+      // Private Service Booking Requests: users/{uid}/serviceBookings/{bookingId}
+      match /serviceBookings/{bookingId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasNoPasswordFields(request.resource.data)
+          && request.resource.data.id == bookingId
+          && request.resource.data.ownerUid == uid
+          && request.resource.data.providerId is string
+          && request.resource.data.petId is string
+          && request.resource.data.requestedDate is string
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if isOwner(uid)
+          && hasNoPasswordFields(request.resource.data)
+          && request.resource.data.id == bookingId
+          && request.resource.data.ownerUid == uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // Verified Local Pet Service Providers Directory (public catalog; read requires auth, writes admin-managed)
+    match /serviceProviders/{providerId} {
+      allow read: if isSignedIn() && resource.data.isActive == true;
+      allow write: if false;
+
+      match /reviews/{reviewId} {
+        allow read: if isSignedIn();
+        allow write: if false;
       }
     }
 
