@@ -283,6 +283,7 @@ export default function CommunityScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.hubRow}
         >
           <Pressable
@@ -388,6 +389,7 @@ export default function CommunityScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.filterRow}
         >
           <Pressable
@@ -558,20 +560,27 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xxxl,
     flexGrow: 1,
   },
+  horizontalScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   hubRow: {
     gap: Spacing.sm,
     paddingBottom: Spacing.md,
+    alignItems: 'center',
   },
   hubBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.border,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.md,
-    minHeight: 38,
+    height: 38,
+    alignSelf: 'center',
   },
   hubBtnText: {
     ...Typography.caption,
@@ -630,16 +639,18 @@ const styles = StyleSheet.create({
   filterRow: {
     paddingVertical: Spacing.md,
     gap: Spacing.sm,
+    alignItems: 'center',
   },
   filterChip: {
     paddingHorizontal: Spacing.md + 2,
-    paddingVertical: Spacing.sm,
     borderRadius: Radius.pill,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
-    minHeight: 36,
+    height: 38,
     justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
   },
   filterChipActive: {
     backgroundColor: Palette.charcoal,

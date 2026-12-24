@@ -555,6 +555,7 @@ export default function ServicesScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              style={styles.horizontalScroll}
               contentContainerStyle={styles.radiusRow}
             >
               {SEARCH_RADIUS_OPTIONS_KM.map((km) => {
@@ -661,6 +662,7 @@ export default function ServicesScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.filterRow}
         >
           <Pressable
@@ -1113,6 +1115,11 @@ const styles = StyleSheet.create({
   radiusRow: {
     gap: Spacing.xs + 2,
     paddingTop: 2,
+    alignItems: 'center',
+  },
+  horizontalScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   radiusChip: {
     paddingHorizontal: Spacing.md,
@@ -1189,14 +1196,16 @@ const styles = StyleSheet.create({
   filterRow: {
     paddingVertical: Spacing.md,
     gap: Spacing.sm,
+    alignItems: 'center',
   },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
     gap: 6,
-    minHeight: 38,
+    height: 38,
     paddingHorizontal: Spacing.md + 2,
-    paddingVertical: Spacing.sm,
     borderRadius: Radius.pill,
     backgroundColor: Palette.white,
     borderWidth: 1,

@@ -336,6 +336,7 @@ export default function HomeDashboardScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.categoriesRow}
         >
           {categoryCards.map((cat) => (
@@ -548,6 +549,7 @@ export default function HomeDashboardScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={styles.horizontalScroll}
             contentContainerStyle={styles.horizontalCardsRow}
           >
             {recentPosts.map((post, idx) => {
@@ -609,6 +611,7 @@ export default function HomeDashboardScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={styles.horizontalScroll}
             contentContainerStyle={styles.horizontalCardsRow}
           >
             {recentAdoptions.map((listing, idx) => (
@@ -929,6 +932,10 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Palette.primaryDark,
     fontWeight: '700',
+  },
+  horizontalScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   horizontalCardsRow: {
     gap: Spacing.md,

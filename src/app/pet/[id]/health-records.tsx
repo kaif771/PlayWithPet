@@ -251,6 +251,7 @@ export default function PetHealthRecordsScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.filterRow}
         >
           {FILTER_CATEGORIES.map((cat) => {
@@ -624,6 +625,10 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xxxl,
     flexGrow: 1,
   },
+  horizontalScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   disclaimerBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -641,10 +646,14 @@ const styles = StyleSheet.create({
   filterRow: {
     gap: Spacing.sm,
     paddingBottom: Spacing.md,
+    alignItems: 'center',
   },
   filterChip: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    height: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
     borderRadius: Radius.pill,
     backgroundColor: Palette.white,
     borderWidth: 1,
