@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,53 +13,244 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PostCard } from '@/components/cards/PostCard';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScreenHeader } from '@/components/common/ScreenHeader';
-import { CommentsModal } from '@/components/modals/CommentsModal';
-import { CreatePostModal } from '@/components/modals/CreatePostModal';
+import { CommunityPostCard } from '@/components/community/CommunityPostCard';
+import { ReportModal } from '@/components/community/ReportModal';
 import { Palette } from '@/constants/colors';
-import { Radius, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
-import { CommunityPost, PostCategory } from '@/types';
+import {
+  COMMUNITY_POST_CATEGORIES,
+  filterAndSortCommunityPosts,
+} from '@/services/communityCore';
+import {
+  deleteCommunityPost,
+  listCommunityPostsPage,
+  togglePostLike,
+} from '@/services/communityFeedService';
+import {
+  listCommunityNotifications,
+  syncLocalCommunityAlerts,
+} from '@/services/communityNotificationService';
+import {
+  blockUser,
+  ensureMyCommunityProfile,
+  listBlockedUids,
+  listMyFollowingUids,
+} from '@/services/communityProfileService';
+import type {
+  CommunityFeedSortMode,
+  CommunityPostCategoryFilter,
+  FirestoreCommunityPost,
+} from '@/types/community';
 
-const POST_FILTERS: PostCategory[] = [
-  'All',
-  'Moments',
-  'Playdates',
-  'Health Tips',
-  'Adoption',
+const FEED_MODES: Array<{ id: CommunityFeedSortMode; label: string }> = [
+  { id: 'latest', label: 'Latest' },
+  { id: 'following', label: 'Following' },
+  { id: 'popular', label: 'Popular' },
 ];
 
 export default function CommunityScreen() {
-  const { pets, posts, toggleLikePost, createPost, addComment } = useApp();
+  const router = useRouter();
+  const { firebaseUser, pets, notificationsEnabled } = useApp();
 
+  const [sortMode, setSortMode] = useState<CommunityFeedSortMode>('latest');
+  const [selectedCategory, setSelectedCategory] =
+    useState<CommunityPostCategoryFilter>('All');
   const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<PostCategory>('All');
-  const [showComposer, setShowComposer] = useState(false);
-  const [activeCommentPostId, setActiveCommentPostId] = useState<string | null>(
+
+  const [posts, setPosts] = useState<FirestoreCommunityPost[]>([]);
+  const [nextCursor, setNextCursor] = useState<unknown | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [followingUids, setFollowingUids] = useState<Set<string>>(new Set());
+  const [blockedUids, setBlockedUids] = useState<Set<string>>(new Set());
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [reportTarget, setReportTarget] = useState<FirestoreCommunityPost | null>(
     null
   );
 
-  const filteredPosts = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return posts.filter((post) => {
-      const matchesCat =
-        selectedCategory === 'All' || post.category === selectedCategory;
-      if (!matchesCat) return false;
-      if (!q) return true;
-      return (
-        post.content.toLowerCase().includes(q) ||
-        post.authorName.toLowerCase().includes(q) ||
-        post.petName.toLowerCase().includes(q) ||
-        post.petBreed.toLowerCase().includes(q)
-      );
-    });
-  }, [posts, query, selectedCategory]);
+  const loadFeed = useCallback(
+    async (isRefresh = false) => {
+      if (!firebaseUser?.uid) {
+        setLoading(false);
+        return;
+      }
 
-  const activeCommentPost: CommunityPost | null =
-    posts.find((p) => p.id === activeCommentPostId) ?? null;
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setLoadError(null);
+
+      try {
+        await ensureMyCommunityProfile(pets);
+        const [page, myFollowing, myBlocked, notifications] = await Promise.all([
+          listCommunityPostsPage(),
+          listMyFollowingUids(),
+          listBlockedUids(),
+          listCommunityNotifications().catch(() => []),
+        ]);
+
+        setPosts(page.items);
+        setNextCursor(page.nextCursor);
+        setHasMore(page.hasMore);
+        setFollowingUids(myFollowing);
+        setBlockedUids(myBlocked);
+        setUnreadNotifs(notifications.filter((n) => !n.read).length);
+
+        await syncLocalCommunityAlerts(notifications, notificationsEnabled);
+      } catch (error) {
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to load the community feed right now.'
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [firebaseUser?.uid, notificationsEnabled, pets]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      loadFeed(false);
+    }, [loadFeed])
+  );
+
+  const handleLoadMore = async () => {
+    if (!hasMore || loadingMore || !nextCursor) return;
+    setLoadingMore(true);
+    try {
+      const next = await listCommunityPostsPage({
+        cursor: nextCursor as never,
+      });
+      setPosts((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        const additions = next.items.filter((p) => !seen.has(p.id));
+        return [...prev, ...additions];
+      });
+      setNextCursor(next.nextCursor);
+      setHasMore(next.hasMore);
+    } catch (error) {
+      Alert.alert(
+        'Could Not Load More',
+        error instanceof Error ? error.message : 'Please try again.'
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const visiblePosts = useMemo(
+    () =>
+      filterAndSortCommunityPosts(posts, {
+        sortMode,
+        category: selectedCategory,
+        query,
+        followingUids,
+        blockedUids,
+      }),
+    [posts, sortMode, selectedCategory, query, followingUids, blockedUids]
+  );
+
+  const handleToggleLike = async (post: FirestoreCommunityPost) => {
+    const optimisticLiked = !post.likedByMe;
+    const optimisticCount = Math.max(
+      0,
+      post.likeCount + (optimisticLiked ? 1 : -1)
+    );
+
+    setPosts((prev) =>
+      prev.map((item) =>
+        item.id === post.id
+          ? { ...item, likedByMe: optimisticLiked, likeCount: optimisticCount }
+          : item
+      )
+    );
+
+    try {
+      const res = await togglePostLike(post.id);
+      setPosts((prev) =>
+        prev.map((item) =>
+          item.id === post.id
+            ? { ...item, likedByMe: res.liked, likeCount: res.likeCount }
+            : item
+        )
+      );
+    } catch (error) {
+      setPosts((prev) =>
+        prev.map((item) => (item.id === post.id ? post : item))
+      );
+      Alert.alert(
+        'Like Failed',
+        error instanceof Error ? error.message : 'Please try again.'
+      );
+    }
+  };
+
+  const handleDeletePost = (post: FirestoreCommunityPost) => {
+    Alert.alert(
+      'Delete Post',
+      'Delete this post permanently from PlayWithPet Community?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteCommunityPost(post.id);
+              setPosts((prev) => prev.filter((item) => item.id !== post.id));
+            } catch (error) {
+              Alert.alert(
+                'Delete Failed',
+                error instanceof Error ? error.message : 'Please try again.'
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleBlockAuthor = (post: FirestoreCommunityPost) => {
+    Alert.alert(
+      `Block ${post.authorName}?`,
+      'Posts and comments from this member will be hidden from your community feeds.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block User',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await blockUser({
+                blockedUid: post.authorUid,
+                blockedDisplayName: post.authorName,
+              });
+              setBlockedUids((prev) => new Set([...prev, post.authorUid]));
+            } catch (error) {
+              Alert.alert(
+                'Block Failed',
+                error instanceof Error ? error.message : 'Please try again.'
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -64,26 +258,122 @@ export default function CommunityScreen() {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadFeed(true)}
+            tintColor={Palette.primary}
+          />
+        }
       >
         <ScreenHeader
           title="Community"
-          subtitle="Connect, share moments, and plan playdates"
+          subtitle="Pet stories, advice, groups & connections"
           rightSlot={
             <AppButton
-              title="Create Post"
+              title="Post"
               iconName="create-outline"
               compact
-              onPress={() => setShowComposer(true)}
+              onPress={() => router.push('/community/create')}
             />
           }
         />
 
+        {/* Quick Hub Row */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.hubRow}
+        >
+          <Pressable
+            onPress={() => router.push('/community/groups')}
+            style={({ pressed }) => [styles.hubBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Ionicons name="people-outline" size={16} color={Palette.primary} />
+            <Text style={styles.hubBtnText}>Groups</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/community/messages')}
+            style={({ pressed }) => [styles.hubBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Ionicons
+              name="chatbubble-ellipses-outline"
+              size={16}
+              color={Palette.info}
+            />
+            <Text style={styles.hubBtnText}>Messages</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/community/notifications')}
+            style={({ pressed }) => [styles.hubBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={16}
+              color="#D97724"
+            />
+            <Text style={styles.hubBtnText}>
+              Alerts{unreadNotifs > 0 ? ` (${unreadNotifs})` : ''}
+            </Text>
+          </Pressable>
+
+          {firebaseUser?.uid ? (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/community/user/[uid]',
+                  params: { uid: firebaseUser.uid },
+                })
+              }
+              style={({ pressed }) => [
+                styles.hubBtn,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+            >
+              <Ionicons
+                name="person-circle-outline"
+                size={16}
+                color={Palette.success}
+              />
+              <Text style={styles.hubBtnText}>My Profile</Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
+
+        {/* Feed Mode Switcher */}
+        <View style={styles.modeBar}>
+          {FEED_MODES.map((mode) => {
+            const active = sortMode === mode.id;
+            return (
+              <Pressable
+                key={mode.id}
+                onPress={() => setSortMode(mode.id)}
+                accessibilityRole="button"
+                style={[styles.modeBtn, active && styles.modeBtnActive]}
+              >
+                <Text
+                  style={[styles.modeText, active && styles.modeTextActive]}
+                >
+                  {mode.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Search Bar */}
         <View style={styles.searchBar}>
           <Ionicons name="search-outline" size={18} color={Palette.mutedText} />
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search posts, pets, or topics..."
+            placeholder="Search posts, pets, breeds, or topics..."
             placeholderTextColor={Palette.mutedText}
             style={styles.searchInput}
           />
@@ -94,17 +384,34 @@ export default function CommunityScreen() {
           ) : null}
         </View>
 
+        {/* Category Filter Chips */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}
         >
-          {POST_FILTERS.map((cat) => {
-            const active = selectedCategory === cat;
+          <Pressable
+            onPress={() => setSelectedCategory('All')}
+            style={[
+              styles.filterChip,
+              selectedCategory === 'All' && styles.filterChipActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.filterText,
+                selectedCategory === 'All' && styles.filterTextActive,
+              ]}
+            >
+              All Topics
+            </Text>
+          </Pressable>
+          {COMMUNITY_POST_CATEGORIES.map((cat) => {
+            const active = selectedCategory === cat.id;
             return (
               <Pressable
-                key={cat}
-                onPress={() => setSelectedCategory(cat)}
+                key={cat.id}
+                onPress={() => setSelectedCategory(cat.id)}
                 style={[styles.filterChip, active && styles.filterChipActive]}
               >
                 <Text
@@ -113,49 +420,128 @@ export default function CommunityScreen() {
                     active && styles.filterTextActive,
                   ]}
                 >
-                  {cat}
+                  {cat.label}
                 </Text>
               </Pressable>
             );
           })}
         </ScrollView>
 
-        {filteredPosts.length === 0 ? (
+        {/* Feed Content */}
+        {loading ? (
+          <View style={styles.skeletonStack}>
+            {[1, 2, 3].map((idx) => (
+              <View key={idx} style={styles.skeletonCard}>
+                <View style={styles.skeletonRow}>
+                  <View style={styles.skeletonAvatar} />
+                  <View style={styles.skeletonLines}>
+                    <View style={styles.skeletonTitle} />
+                    <View style={styles.skeletonSub} />
+                  </View>
+                </View>
+                <View style={styles.skeletonBody} />
+                <View style={styles.skeletonBodyShort} />
+              </View>
+            ))}
+          </View>
+        ) : loadError ? (
+          <EmptyState
+            iconName="cloud-offline-outline"
+            title="Unable to Load Feed"
+            description={loadError}
+            actionLabel="Retry"
+            onAction={() => loadFeed(true)}
+          />
+        ) : visiblePosts.length === 0 ? (
           <EmptyState
             iconName="chatbubbles-outline"
-            title="No Posts Found"
-            description="No community posts matched your current search or category filter."
-            actionLabel="Reset Filters"
+            title={
+              posts.length === 0
+                ? 'No Community Posts Yet'
+                : sortMode === 'following'
+                  ? 'No Posts From Followed Members'
+                  : 'No Matching Posts'
+            }
+            description={
+              posts.length === 0
+                ? 'Be the first pet parent to share a tip, story, or question.'
+                : sortMode === 'following'
+                  ? 'Follow pet parents in Latest to see their updates here.'
+                  : 'Try clearing your search query or switching category filters.'
+            }
+            actionLabel={
+              query || selectedCategory !== 'All'
+                ? 'Reset Filters'
+                : 'Create First Post'
+            }
             onAction={() => {
-              setQuery('');
-              setSelectedCategory('All');
+              if (query || selectedCategory !== 'All') {
+                setQuery('');
+                setSelectedCategory('All');
+              } else {
+                router.push('/community/create');
+              }
             }}
           />
         ) : (
           <View style={styles.feedList}>
-            {filteredPosts.map((post) => (
-              <PostCard
+            {visiblePosts.map((post) => (
+              <CommunityPostCard
                 key={post.id}
                 post={post}
-                onToggleLike={() => toggleLikePost(post.id)}
-                onOpenComments={() => setActiveCommentPostId(post.id)}
+                compact
+                isOwn={post.authorUid === firebaseUser?.uid}
+                onPressPost={() =>
+                  router.push({
+                    pathname: '/community/post/[id]',
+                    params: { id: post.id },
+                  })
+                }
+                onPressAuthor={() =>
+                  router.push({
+                    pathname: '/community/user/[uid]',
+                    params: { uid: post.authorUid },
+                  })
+                }
+                onToggleLike={() => handleToggleLike(post)}
+                onPressComments={() =>
+                  router.push({
+                    pathname: '/community/post/[id]',
+                    params: { id: post.id },
+                  })
+                }
+                onEdit={() =>
+                  router.push({
+                    pathname: '/community/create',
+                    params: { editPostId: post.id },
+                  })
+                }
+                onDelete={() => handleDeletePost(post)}
+                onReport={() => setReportTarget(post)}
+                onBlockAuthor={() => handleBlockAuthor(post)}
               />
             ))}
+
+            {hasMore ? (
+              <AppButton
+                title={loadingMore ? 'Loading More...' : 'Load More Posts'}
+                variant="outline"
+                loading={loadingMore}
+                onPress={handleLoadMore}
+                fullWidth
+              />
+            ) : null}
           </View>
         )}
       </ScrollView>
 
-      <CreatePostModal
-        visible={showComposer}
-        pets={pets}
-        onClose={() => setShowComposer(false)}
-        onSubmit={createPost}
-      />
-
-      <CommentsModal
-        post={activeCommentPost}
-        onClose={() => setActiveCommentPostId(null)}
-        onAddComment={addComment}
+      <ReportModal
+        visible={Boolean(reportTarget)}
+        targetType="post"
+        targetId={reportTarget?.id ?? ''}
+        targetAuthorUid={reportTarget?.authorUid ?? null}
+        targetLabel="Post"
+        onClose={() => setReportTarget(null)}
       />
     </SafeAreaView>
   );
@@ -172,22 +558,74 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xxxl,
     flexGrow: 1,
   },
+  hubRow: {
+    gap: Spacing.sm,
+    paddingBottom: Spacing.md,
+  },
+  hubBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Palette.white,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.md,
+    minHeight: 38,
+  },
+  hubBtnText: {
+    ...Typography.caption,
+    fontWeight: '700',
+    color: Palette.charcoal,
+  },
+  pressed: {
+    opacity: 0.78,
+  },
+  modeBar: {
+    flexDirection: 'row',
+    backgroundColor: Palette.white,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    padding: 4,
+    marginBottom: Spacing.md,
+    gap: 4,
+    ...Shadows.subtle,
+  },
+  modeBtn: {
+    flex: 1,
+    minHeight: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+  },
+  modeBtnActive: {
+    backgroundColor: Palette.primary,
+  },
+  modeText: {
+    ...Typography.caption,
+    fontWeight: '700',
+    color: Palette.secondaryText,
+  },
+  modeTextActive: {
+    color: Palette.white,
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.md,
+    borderRadius: Radius.pill,
     borderWidth: 1,
-    borderColor: Palette.borderStrong,
-    paddingHorizontal: Spacing.md,
-    minHeight: 46,
+    borderColor: Palette.border,
+    paddingHorizontal: Spacing.lg,
+    height: 48,
     gap: Spacing.sm,
+    ...Shadows.subtle,
   },
   searchInput: {
     flex: 1,
     ...Typography.body,
     color: Palette.charcoal,
-    paddingVertical: Spacing.sm,
   },
   filterRow: {
     paddingVertical: Spacing.md,
@@ -200,10 +638,12 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
+    minHeight: 36,
+    justifyContent: 'center',
   },
   filterChipActive: {
-    backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
+    backgroundColor: Palette.charcoal,
+    borderColor: Palette.charcoal,
   },
   filterText: {
     ...Typography.caption,
@@ -213,7 +653,57 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: Palette.white,
   },
+  skeletonStack: {
+    gap: Spacing.md,
+  },
+  skeletonCard: {
+    backgroundColor: Palette.white,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  skeletonAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Palette.border,
+  },
+  skeletonLines: {
+    flex: 1,
+    gap: 6,
+  },
+  skeletonTitle: {
+    height: 14,
+    width: '45%',
+    borderRadius: 6,
+    backgroundColor: Palette.border,
+  },
+  skeletonSub: {
+    height: 10,
+    width: '30%',
+    borderRadius: 6,
+    backgroundColor: Palette.background,
+  },
+  skeletonBody: {
+    height: 14,
+    width: '100%',
+    borderRadius: 6,
+    backgroundColor: Palette.background,
+  },
+  skeletonBodyShort: {
+    height: 14,
+    width: '72%',
+    borderRadius: 6,
+    backgroundColor: Palette.background,
+  },
   feedList: {
-    gap: Spacing.md + 2,
+    gap: Spacing.md,
   },
 });

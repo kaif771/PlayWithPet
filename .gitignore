@@ -42,6 +42,7 @@ serviceAccount*.json
 
 # typescript
 *.tsbuildinfo
+.tmp-test/
 
 example
 

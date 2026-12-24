@@ -11,11 +11,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton } from '@/components/common/AppButton';
+import { AppButton, IconCircleButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PetAvatar } from '@/components/common/PetAvatar';
-import { Palette } from '@/constants/colors';
+import { Palette, Pastels } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import { HealthRecord } from '@/types';
@@ -203,18 +203,16 @@ export default function PetProfileScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.topBar}>
-        <Pressable
+        <IconCircleButton
+          iconName="arrow-back"
           onPress={handleBack}
-          accessibilityRole="button"
           accessibilityLabel="Go back"
-          style={styles.iconBtn}
-        >
-          <Ionicons name="arrow-back" size={22} color={Palette.charcoal} />
-        </Pressable>
+        />
         <Text style={styles.topTitle}>{pet.name}&apos;s Profile</Text>
         <AppButton
-          title="Edit Pet"
+          title="Edit"
           compact
+          iconName="create-outline"
           variant="secondary"
           onPress={() =>
             router.push({ pathname: '/pet/[id]/edit', params: { id: pet.id } })
@@ -241,7 +239,7 @@ export default function PetProfileScreen() {
             name={pet.name}
             type={pet.species}
             photoUri={pet.photoUri}
-            size={88}
+            size={104}
             showInitialBadge
           />
           <Text style={styles.petName}>{pet.name}</Text>
@@ -251,17 +249,15 @@ export default function PetProfileScreen() {
           </Text>
 
           <View style={styles.statsRow}>
-            <View style={styles.statBox}>
+            <View style={[styles.statBox, { backgroundColor: Pastels.lavender }]}>
               <Text style={styles.statLabel}>Age</Text>
               <Text style={styles.statValue}>{ageLabel}</Text>
             </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
+            <View style={[styles.statBox, { backgroundColor: Pastels.softPink }]}>
               <Text style={styles.statLabel}>Gender</Text>
               <Text style={styles.statValue}>{pet.gender}</Text>
             </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statBox}>
+            <View style={[styles.statBox, { backgroundColor: Pastels.mintGreen }]}>
               <Text style={styles.statLabel}>Weight</Text>
               <Text style={styles.statValue}>{weightLabel}</Text>
             </View>
@@ -498,7 +494,7 @@ export default function PetProfileScreen() {
 
         <AppButton
           title={`Delete ${pet.name}`}
-          variant="outline"
+          variant="destructive"
           iconName="trash-outline"
           onPress={handleDeletePet}
           fullWidth
@@ -564,7 +560,7 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: Spacing.xl,
     alignItems: 'center',
     borderWidth: 1,
@@ -572,7 +568,7 @@ const styles = StyleSheet.create({
     ...Shadows.card,
   },
   petName: {
-    ...Typography.screenTitle,
+    ...Typography.heroTitle,
     color: Palette.charcoal,
     marginTop: Spacing.md,
   },
@@ -584,30 +580,31 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
     alignSelf: 'stretch',
+    gap: Spacing.sm,
     marginTop: Spacing.lg,
-    paddingTop: Spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
   },
   statBox: {
     flex: 1,
     alignItems: 'center',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xs,
+    borderRadius: Radius.lg,
   },
   statLabel: {
     ...Typography.caption,
-    color: Palette.mutedText,
+    color: Palette.secondaryText,
+    fontWeight: '600',
   },
   statValue: {
     ...Typography.bodyMedium,
     color: Palette.charcoal,
+    fontWeight: '800',
     marginTop: 3,
   },
   statDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: Palette.border,
+    width: 0,
   },
   dobCaption: {
     ...Typography.caption,
@@ -622,7 +619,7 @@ const styles = StyleSheet.create({
   shortcutCard: {
     width: '47.8%',
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: Spacing.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
@@ -632,9 +629,9 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   shortcutIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.md,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.sm,

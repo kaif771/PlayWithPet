@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +18,7 @@ import {
   isGoogleAuthConfigured,
 } from '@/config/firebase';
 import { Palette } from '@/constants/colors';
+import { PET_BUNDLED_IMAGES } from '@/constants/petAssets';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 
@@ -51,8 +53,15 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.brandHeader}>
-          <View style={styles.logoBadge}>
-            <Ionicons name="paw" size={30} color={Palette.white} />
+          <View style={styles.heroShowcase}>
+            <Image
+              source={PET_BUNDLED_IMAGES.hero}
+              style={styles.heroPhoto}
+              resizeMode="cover"
+            />
+            <View style={styles.logoBadge}>
+              <Ionicons name="paw" size={24} color={Palette.white} />
+            </View>
           </View>
           <Text style={styles.title}>Welcome to PlayWithPet</Text>
           <Text style={styles.subtitle}>
@@ -185,14 +194,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.xl,
   },
+  heroShowcase: {
+    position: 'relative',
+    marginBottom: Spacing.lg,
+    borderRadius: Radius.xl,
+    ...Shadows.card,
+  },
+  heroPhoto: {
+    width: 240,
+    height: 135,
+    borderRadius: Radius.xl,
+    borderWidth: 3,
+    borderColor: Palette.white,
+  },
   logoBadge: {
-    width: 68,
-    height: 68,
-    borderRadius: Radius.lg + 4,
+    position: 'absolute',
+    right: -10,
+    bottom: -10,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: Palette.primary,
+    borderWidth: 3,
+    borderColor: Palette.white,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.md,
     ...Shadows.card,
   },
   title: {
@@ -251,7 +277,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: Spacing.xl,
     borderWidth: 1,
     borderColor: Palette.border,
@@ -274,7 +300,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.md,
     minHeight: 52,
-    borderRadius: Radius.md,
+    borderRadius: Radius.pill,
     backgroundColor: Palette.white,
     borderWidth: 1.5,
     borderColor: Palette.borderStrong,

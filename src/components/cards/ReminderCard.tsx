@@ -88,8 +88,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    padding: Spacing.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     ...Shadows.subtle,
@@ -98,9 +98,9 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: Radius.md,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.md,
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkCircleDone: {
-    backgroundColor: Palette.success,
-    borderColor: Palette.success,
+    backgroundColor: Palette.primary,
+    borderColor: Palette.primary,
   },
 });

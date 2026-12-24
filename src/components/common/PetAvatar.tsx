@@ -1,8 +1,8 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { PetAvatarPalettes } from '@/constants/colors';
+import { Palette, PetAvatarPalettes } from '@/constants/colors';
+import { getSpeciesPortrait } from '@/constants/petAssets';
 import { isLocalMediaAccessible } from '@/services/imageService';
 import { PetType } from '@/types';
 
@@ -13,23 +13,6 @@ interface PetAvatarProps {
   paletteIndex?: number;
   size?: number;
   showInitialBadge?: boolean;
-}
-
-function getPetIcon(
-  type: PetType
-): React.ComponentProps<typeof MaterialCommunityIcons>['name'] {
-  switch (type) {
-    case 'Dog':
-      return 'dog';
-    case 'Cat':
-      return 'cat';
-    case 'Bird':
-      return 'bird';
-    case 'Rabbit':
-      return 'rabbit';
-    default:
-      return 'paw';
-  }
 }
 
 export function getPaletteIndexFromId(idOrName: string): number {
@@ -57,7 +40,7 @@ export function PetAvatar({
   const resolvedIndex = paletteIndex ?? getPaletteIndexFromId(name);
   const palette = PetAvatarPalettes[resolvedIndex % PetAvatarPalettes.length];
   const initial = name.trim().charAt(0).toUpperCase() || 'P';
-  const radius = Math.round(size * 0.32);
+  const radius = Math.round(size * 0.34);
 
   const canDisplayImage =
     Boolean(photoUri) && !imageError && isLocalMediaAccessible(photoUri);
@@ -74,27 +57,24 @@ export function PetAvatar({
         },
       ]}
     >
-      {canDisplayImage && photoUri ? (
-        <Image
-          source={{ uri: photoUri }}
-          style={{
-            width: size,
-            height: size,
-            borderRadius: radius,
-          }}
-          onError={() => setImageError(true)}
-          accessibilityLabel={`Photo of ${name}`}
-        />
-      ) : (
-        <MaterialCommunityIcons
-          name={getPetIcon(type)}
-          size={Math.round(size * 0.52)}
-          color={palette.tint}
-        />
-      )}
+      <Image
+        source={
+          canDisplayImage && photoUri
+            ? { uri: photoUri }
+            : getSpeciesPortrait(type)
+        }
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius,
+        }}
+        resizeMode="cover"
+        onError={() => setImageError(true)}
+        accessibilityLabel={`Photo of ${name}`}
+      />
 
       {showInitialBadge ? (
-        <View style={[styles.badge, { backgroundColor: palette.tint }]}>
+        <View style={[styles.badge, { backgroundColor: Palette.charcoal }]}>
           <Text style={styles.badgeText}>{initial}</Text>
         </View>
       ) : null}
@@ -107,22 +87,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.85)',
   },
   badge: {
     position: 'absolute',
-    bottom: -4,
     right: -4,
+    bottom: -4,
     width: 22,
     height: 22,
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: Palette.white,
   },
   badgeText: {
-    fontSize: 11,
+    color: Palette.white,
+    fontSize: 10,
     fontWeight: '800',
-    color: '#FFFFFF',
   },
 });

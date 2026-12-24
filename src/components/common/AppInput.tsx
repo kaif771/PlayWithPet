@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import { Palette } from '@/constants/colors';
-import { Radius, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 
 interface AppInputProps extends TextInputProps {
   label?: string;
@@ -30,8 +30,12 @@ export function AppInput({
   rightIconLabel,
   style,
   multiline,
+  onFocus,
+  onBlur,
   ...rest
 }: AppInputProps) {
+  const [focused, setFocused] = useState(false);
+
   return (
     <View style={styles.wrapper}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
@@ -39,6 +43,7 @@ export function AppInput({
         style={[
           styles.inputContainer,
           multiline && styles.multilineContainer,
+          focused && styles.inputFocused,
           error ? styles.inputError : null,
         ]}
       >
@@ -46,7 +51,13 @@ export function AppInput({
           <Ionicons
             name={leftIcon}
             size={18}
-            color={error ? Palette.primary : Palette.mutedText}
+            color={
+              error
+                ? Palette.danger
+                : focused
+                  ? Palette.primary
+                  : Palette.mutedText
+            }
             style={[styles.leftIcon, multiline && styles.multilineIcon]}
           />
         ) : null}
@@ -58,6 +69,14 @@ export function AppInput({
             style,
           ]}
           multiline={multiline}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           {...rest}
         />
         {rightIcon ? (
@@ -90,26 +109,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderWidth: 1,
-    borderColor: Palette.borderStrong,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
-    minHeight: 48,
+    borderWidth: 1.2,
+    borderColor: Palette.border,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.md + 2,
+    minHeight: 50,
+    ...Shadows.subtle,
   },
   multilineContainer: {
     alignItems: 'flex-start',
     paddingVertical: Spacing.sm,
-    minHeight: 92,
+    minHeight: 96,
+  },
+  inputFocused: {
+    borderColor: Palette.primary,
   },
   inputError: {
-    borderColor: Palette.primary,
-    backgroundColor: '#FFF9F9',
+    borderColor: Palette.danger,
+    backgroundColor: '#FFF5F6',
   },
   leftIcon: {
     marginRight: Spacing.sm,
   },
   multilineIcon: {
-    marginTop: 4,
+    marginTop: 6,
   },
   input: {
     flex: 1,
@@ -119,15 +142,19 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   multilineInput: {
-    textAlignVertical: 'top',
     minHeight: 74,
+    textAlignVertical: 'top',
   },
   rightIconButton: {
     paddingLeft: Spacing.sm,
+    minWidth: 32,
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   errorText: {
     ...Typography.caption,
-    color: Palette.primary,
+    color: Palette.danger,
     marginTop: Spacing.xs,
   },
 });

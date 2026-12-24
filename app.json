@@ -2,7 +2,7 @@
   "expo": {
     "name": "PlayWithPet",
     "slug": "playwithpet",
-    "version": "1.0.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "playwithpet",
@@ -14,8 +14,12 @@
     },
     "android": {
       "package": "com.playwithpet.app",
+      "versionCode": 4,
+      "permissions": [
+        "REQUEST_INSTALL_PACKAGES"
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#FDECEC",
+        "backgroundColor": "#FFF2DB",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -31,7 +35,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#E84D4D",
+          "backgroundColor": "#E99000",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 96
         }
@@ -47,7 +51,15 @@
       [
         "expo-notifications",
         {
-          "color": "#E84D4D"
+          "color": "#E99000"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "PlayWithPet uses your location only when you request it to show nearby pet services and calculate distance.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
         }
       ],
       "@react-native-google-signin/google-signin"
