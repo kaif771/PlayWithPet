@@ -6,6 +6,7 @@ import {
   StyleProp,
   StyleSheet,
   Text,
+  View,
   ViewStyle,
 } from 'react-native';
 
@@ -153,7 +154,7 @@ export function IconCircleButton({
       ]}
     >
       <Ionicons name={iconName} size={Math.round(size * 0.46)} color={iconColor} />
-      {badgeDot ? <Pressable style={styles.dot} /> : null}
+      {badgeDot ? <View style={styles.dot} pointerEvents="none" /> : null}
     </Pressable>
   );
 }

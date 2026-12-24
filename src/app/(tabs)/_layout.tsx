@@ -1,54 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
-import {
-  LayoutAnimation,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  UIManager,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Palette } from '@/constants/colors';
 import { Shadows, Typography } from '@/constants/spacing';
 
-interface TabBarRoute {
-  key: string;
-  name: string;
-  params?: Record<string, unknown>;
-}
-
-interface TabBarDescriptor {
-  options?: {
-    tabBarAccessibilityLabel?: string;
-  };
-}
-
-interface TabBarRenderProps {
-  state: {
-    index: number;
-    routes: TabBarRoute[];
-  };
-  descriptors: Record<string, TabBarDescriptor>;
-  navigation: {
-    emit: (event: {
-      type: string;
-      target: string;
-      canPreventDefault?: boolean;
-    }) => { defaultPrevented?: boolean };
-    navigate: (name: string, params?: Record<string, unknown>) => void;
-  };
-}
-
-if (
-  Platform.OS === 'android' &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
+type TabBarRenderProps = Parameters<
+  NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>
+>[0];
 
 const TAB_CONFIG: Record<
   string,
@@ -80,14 +40,18 @@ const TAB_CONFIG: Record<
 function FloatingPillTabBar({
   state,
   descriptors,
-  navigation,
+  emitter,
+  navigateToTab,
+  insets,
 }: TabBarRenderProps) {
-  const insets = useSafeAreaInsets();
-  const bottomMargin = Math.max(insets.bottom, Platform.OS === 'android' ? 12 : 10);
+  const bottomMargin = Math.max(
+    insets?.bottom ?? 0,
+    Platform.OS === 'android' ? 12 : 10
+  );
 
   return (
     <View style={[styles.outerWrap, { paddingBottom: bottomMargin }]}>
-      <View style={styles.pillBar}>
+      <View style={styles.pillBar} accessibilityRole="tablist">
         {state.routes.map((route, index) => {
           const isFocused = state.index === index;
           const cfg = TAB_CONFIG[route.name] ?? {
@@ -95,28 +59,40 @@ function FloatingPillTabBar({
             activeIcon: 'ellipse',
             inactiveIcon: 'ellipse-outline',
           };
-          const { options } = descriptors[route.key];
+          const descriptor = descriptors[route.key];
+          const options = descriptor?.options;
 
           const onPress = () => {
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-            const event = navigation.emit({
+            const event = emitter.emit({
               type: 'tabPress',
               target: route.key,
               canPreventDefault: true,
             });
             if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name, route.params);
+              navigateToTab(route.key);
             }
+          };
+
+          const onLongPress = () => {
+            emitter.emit({
+              type: 'tabLongPress',
+              target: route.key,
+            });
           };
 
           return (
             <Pressable
               key={route.key}
               onPress={onPress}
+              onLongPress={onLongPress}
               accessibilityRole="tab"
               accessibilityState={isFocused ? { selected: true } : {}}
               accessibilityLabel={options?.tabBarAccessibilityLabel ?? cfg.label}
-              style={[styles.tabItem, isFocused && styles.tabItemActive]}
+              style={({ pressed }) => [
+                styles.tabItem,
+                isFocused && styles.tabItemActive,
+                pressed && !isFocused && styles.tabPressed,
+              ]}
             >
               <Ionicons
                 name={isFocused ? cfg.activeIcon : cfg.inactiveIcon}
@@ -140,9 +116,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={(props) => (
-        <FloatingPillTabBar {...(props as unknown as TabBarRenderProps)} />
-      )}
+      tabBar={(props) => <FloatingPillTabBar {...props} />}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="pets" options={{ title: 'My Pets' }} />
@@ -183,6 +157,9 @@ const styles = StyleSheet.create({
   tabItemActive: {
     backgroundColor: Palette.primary,
     paddingHorizontal: 16,
+  },
+  tabPressed: {
+    opacity: 0.78,
   },
   activeLabel: {
     ...Typography.caption,
