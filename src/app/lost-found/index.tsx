@@ -237,6 +237,7 @@ export default function LostFoundDiscoveryScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.tabsRow}
         >
           {(
@@ -328,6 +329,7 @@ export default function LostFoundDiscoveryScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.tabsRow}
         >
           {(['All', ...ADOPTION_SPECIES_OPTIONS] as const).map((sp) => {
@@ -530,10 +532,20 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     flexGrow: 1,
   },
-  tabsRow: { gap: Spacing.sm },
+  horizontalScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  tabsRow: {
+    gap: Spacing.sm,
+    alignItems: 'center',
+  },
   tabChip: {
     paddingHorizontal: Spacing.md + 2,
-    paddingVertical: Spacing.sm,
+    height: 38,
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
     borderRadius: Radius.pill,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -570,7 +582,10 @@ const styles = StyleSheet.create({
   toolText: { ...Typography.caption, color: Palette.charcoal, fontWeight: '600' },
   miniChip: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: 5,
+    height: 34,
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
     borderRadius: Radius.pill,
     backgroundColor: Palette.background,
     borderWidth: 1,

@@ -242,6 +242,7 @@ export default function AdoptionHomeScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.hubRow}
         >
           <Pressable
@@ -355,6 +356,7 @@ export default function AdoptionHomeScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.chipsRow}
         >
           {(['All', ...ADOPTION_SPECIES_OPTIONS] as const).map((sp) => {
@@ -379,6 +381,7 @@ export default function AdoptionHomeScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
           contentContainerStyle={styles.chipsRow}
         >
           {ADOPTION_AGE_GROUPS.filter((g) => g !== 'Unknown').map((ag) => {
@@ -639,17 +642,26 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     flexGrow: 1,
   },
-  hubRow: { gap: Spacing.sm },
+  horizontalScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  hubRow: {
+    gap: Spacing.sm,
+    alignItems: 'center',
+  },
   hubBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.border,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.md,
-    minHeight: 38,
+    height: 38,
+    alignSelf: 'center',
   },
   hubBtnText: { ...Typography.caption, fontWeight: '700', color: Palette.charcoal },
   modeBar: {
@@ -697,10 +709,16 @@ const styles = StyleSheet.create({
   },
   areaChipText: { ...Typography.caption, color: Palette.charcoal, fontWeight: '600' },
   clearLink: { ...Typography.caption, color: Palette.primary, fontWeight: '700' },
-  chipsRow: { gap: Spacing.sm },
+  chipsRow: {
+    gap: Spacing.sm,
+    alignItems: 'center',
+  },
   chip: {
     paddingHorizontal: Spacing.md + 2,
-    paddingVertical: Spacing.sm,
+    height: 38,
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
     borderRadius: Radius.pill,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -711,7 +729,10 @@ const styles = StyleSheet.create({
   chipTextActive: { color: Palette.white },
   miniChip: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: 5,
+    height: 34,
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
     borderRadius: Radius.pill,
     backgroundColor: Palette.background,
     borderWidth: 1,
