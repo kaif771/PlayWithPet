@@ -70,7 +70,7 @@ export function ServiceDetailModal({
 
             {provider.reviewSummary && provider.reviewSummary.reviewCount > 0 ? (
               <View style={styles.ratingRow}>
-                <Ionicons name="star" size={16} color="#E69B3A" />
+                <Ionicons name="star" size={16} color={Palette.primary} />
                 <Text style={styles.ratingValue}>
                   {provider.reviewSummary.averageRating.toFixed(1)}
                 </Text>

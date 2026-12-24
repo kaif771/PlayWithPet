@@ -21,7 +21,14 @@ if (compile.status !== 0) {
 
 const runTests = spawnSync(
   process.execPath,
-  ['--test', 'tests/cloudMigration.test.mjs', 'tests/localServices.test.mjs'],
+  [
+    '--test',
+    'tests/cloudMigration.test.mjs',
+    'tests/localServices.test.mjs',
+    'tests/bookingsAndUpdates.test.mjs',
+    'tests/community.test.mjs',
+    'tests/adoptionLostFound.test.mjs',
+  ],
   { cwd: rootDir, stdio: 'inherit' }
 );
 

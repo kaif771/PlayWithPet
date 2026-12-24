@@ -233,26 +233,665 @@ service cloud.firestore {
       }
     }
 
-    // Verified Local Pet Service Providers Directory (public catalog; read requires auth, writes admin-managed)
+    // Verified Local Pet Service Providers Directory:
+    // - Only active, published, verified listings can be read by signed-in users.
+    // - Ordinary users cannot create, update, or delete listings (managed by authorized admin process).
     match /serviceProviders/{providerId} {
-      allow read: if isSignedIn() && resource.data.isActive == true;
-      allow write: if false;
+      allow read: if isSignedIn()
+        && resource.data.isActive == true
+        && (!('isPublished' in resource.data) || resource.data.isPublished == true)
+        && (!('verificationStatus' in resource.data) || resource.data.verificationStatus == 'VERIFIED');
+      allow create, update, delete: if false;
 
       match /reviews/{reviewId} {
         allow read: if isSignedIn();
-        allow write: if false;
+        allow create, update, delete: if false;
       }
     }
 
-    // Future Text-Based Community & Public Listing Collections (disabled in Phase 1).
-    // On Firebase Spark, these collections store text-only documents; in a future
-    // phase, restrict reads to active/approved listings and writes to verified authors.
-    match /communityPosts/{postId} {
-      allow read, write: if false;
+    // Service Categories Reference Catalog (read-only for signed-in users)
+    match /serviceCategories/{categoryId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
     }
 
+    // Provider Reviews (1 verified review per completed booking; author owns edit/delete)
+    match /providerReviews/{reviewId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == reviewId
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.providerId is string
+        && request.resource.data.bookingId is string
+        && reviewId == ('rev-' + request.resource.data.bookingId)
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() >= 3
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/serviceBookings/$(request.resource.data.bookingId))
+        && get(/databases/$(database)/documents/serviceBookings/$(request.resource.data.bookingId)).data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/serviceBookings/$(request.resource.data.bookingId)).data.providerId == request.resource.data.providerId
+        && get(/databases/$(database)/documents/serviceBookings/$(request.resource.data.bookingId)).data.status == 'COMPLETED';
+
+      allow update: if isOwner(resource.data.authorUid)
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.providerId == resource.data.providerId
+        && request.resource.data.bookingId == resource.data.bookingId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() >= 3;
+
+      allow delete: if isOwner(resource.data.authorUid);
+    }
+
+    // Appointment Booking Requests (user creates PENDING only; user may only transition PENDING/CONFIRMED -> CANCELLED)
+    match /serviceBookings/{bookingId} {
+      allow read: if isOwner(resource.data.ownerUid);
+
+      allow create: if isOwner(request.resource.data.ownerUid)
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == bookingId
+        && request.resource.data.providerId is string
+        && request.resource.data.providerName is string
+        && request.resource.data.serviceName is string
+        && request.resource.data.serviceName.size() > 0
+        && request.resource.data.petSummary is map
+        && request.resource.data.petSummary.petId is string
+        && request.resource.data.petSummary.petName is string
+        && request.resource.data.requestedDate is string
+        && request.resource.data.requestedTime is string
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(resource.data.ownerUid)
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.providerId == resource.data.providerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && resource.data.status in ['PENDING', 'CONFIRMED']
+        && request.resource.data.status == 'CANCELLED';
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Phase 5 — PlayWithPet Community Module Rules (Spark Free Tier)
+    // =========================================================================
+
+    function isModerationActiveOrFlagged(data) {
+      return !('moderationStatus' in data) || data.moderationStatus != 'removed';
+    }
+
+    function hasNoSensitiveContactFields(data) {
+      return !data.keys().hasAny(['email', 'phone', 'homeAddress', 'address', 'password', 'passwordHash', 'salt']);
+    }
+
+    // 1. Public Community Profiles (excludes email/address/private pet health data)
+    match /communityProfiles/{uid} {
+      allow read: if isSignedIn()
+        && (isOwner(uid) || !('accountStatus' in resource.data) || resource.data.accountStatus == 'active');
+
+      allow create: if isOwner(uid)
+        && hasNoSensitiveContactFields(request.resource.data)
+        && request.resource.data.uid == uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 3
+        && request.resource.data.accountStatus == 'active'
+        && request.resource.data.postCount is int
+        && request.resource.data.postCount >= 0
+        && request.resource.data.followerCount is int
+        && request.resource.data.followerCount >= 0
+        && request.resource.data.followingCount is int
+        && request.resource.data.followingCount >= 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if hasNoSensitiveContactFields(request.resource.data)
+        && (
+          (isOwner(uid)
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.accountStatus == resource.data.accountStatus
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time)
+          || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followerCount', 'updatedAt'])
+            && request.resource.data.followerCount is int
+            && request.resource.data.followerCount >= 0
+            && (request.resource.data.followerCount - resource.data.followerCount == 1
+                || resource.data.followerCount - request.resource.data.followerCount == 1))
+        );
+
+      allow delete: if false;
+    }
+
+    // 2. Community Posts (text-only; owner manages content, ±1 engagement counters)
+    match /communityPosts/{postId} {
+      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == postId
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorName is string
+        && request.resource.data.category in [
+          'General Discussion', 'Pet Care', 'Training Tips', 'Nutrition',
+          'Pet Stories', 'Questions', 'Lost & Found', 'Adoption'
+        ]
+        && request.resource.data.content is string
+        && request.resource.data.content.size() >= 3
+        && request.resource.data.content.size() <= 2000
+        && request.resource.data.likeCount == 0
+        && request.resource.data.commentCount == 0
+        && request.resource.data.moderationStatus == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if hasNoPasswordFields(request.resource.data)
+        && (
+          (isOwner(resource.data.authorUid)
+            && request.resource.data.id == resource.data.id
+            && request.resource.data.authorUid == resource.data.authorUid
+            && request.resource.data.moderationStatus == resource.data.moderationStatus
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.content is string
+            && request.resource.data.content.size() >= 3
+            && request.resource.data.content.size() <= 2000
+            && request.resource.data.updatedAt == request.time)
+          || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'updatedAt'])
+            && request.resource.data.likeCount is int
+            && request.resource.data.likeCount >= 0
+            && (request.resource.data.likeCount - resource.data.likeCount == 1
+                || resource.data.likeCount - request.resource.data.likeCount == 1))
+          || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'updatedAt'])
+            && request.resource.data.commentCount is int
+            && request.resource.data.commentCount >= 0
+            && (request.resource.data.commentCount - resource.data.commentCount == 1
+                || resource.data.commentCount - request.resource.data.commentCount == 1))
+        );
+
+      allow delete: if isOwner(resource.data.authorUid);
+    }
+
+    // 3. Post & Comment Likes (deterministic IDs prevent duplicate likes)
+    match /postLikes/{likeId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.id == likeId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.targetType in ['post', 'comment', 'groupPost']
+        && request.resource.data.targetId is string
+        && (
+          (request.resource.data.targetType == 'post' && likeId == (request.resource.data.targetId + '_' + request.auth.uid))
+          || (request.resource.data.targetType == 'comment' && likeId == ('comment_' + request.resource.data.targetId + '_' + request.auth.uid))
+          || (request.resource.data.targetType == 'groupPost' && likeId == ('gpost_' + request.resource.data.targetId + '_' + request.auth.uid))
+        )
+        && request.resource.data.createdAt == request.time;
+
+      allow delete: if isOwner(resource.data.userId);
+      allow update: if false;
+    }
+
+    // 4. Comments & Nested Replies
+    match /postComments/{commentId} {
+      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == commentId
+        && request.resource.data.postId is string
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.likeCount == 0
+        && request.resource.data.replyCount == 0
+        && request.resource.data.moderationStatus == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if hasNoPasswordFields(request.resource.data)
+        && (
+          (isOwner(resource.data.authorUid)
+            && request.resource.data.id == resource.data.id
+            && request.resource.data.postId == resource.data.postId
+            && request.resource.data.authorUid == resource.data.authorUid
+            && request.resource.data.moderationStatus == resource.data.moderationStatus
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.text is string
+            && request.resource.data.text.size() >= 1
+            && request.resource.data.text.size() <= 1000
+            && request.resource.data.updatedAt == request.time)
+          || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'updatedAt'])
+            && request.resource.data.likeCount is int
+            && request.resource.data.likeCount >= 0
+            && (request.resource.data.likeCount - resource.data.likeCount == 1
+                || resource.data.likeCount - request.resource.data.likeCount == 1))
+          || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount', 'updatedAt'])
+            && request.resource.data.replyCount is int
+            && request.resource.data.replyCount >= 0
+            && (request.resource.data.replyCount - resource.data.replyCount == 1
+                || resource.data.replyCount - request.resource.data.replyCount == 1))
+        );
+
+      allow delete: if isOwner(resource.data.authorUid);
+    }
+
+    // 5. Following Relationships (prevents self-follow and duplicate follow docs)
+    match /userFollows/{followId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.id == followId
+        && request.resource.data.followerUid == request.auth.uid
+        && request.resource.data.followingUid is string
+        && request.resource.data.followerUid != request.resource.data.followingUid
+        && followId == (request.auth.uid + '_' + request.resource.data.followingUid)
+        && request.resource.data.createdAt == request.time;
+
+      allow delete: if isOwner(resource.data.followerUid);
+      allow update: if false;
+    }
+
+    // 6. Community Groups
+    match /communityGroups/{groupId} {
+      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == groupId
+        && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.memberCount is int
+        && request.resource.data.memberCount >= 0
+        && request.resource.data.memberCount <= 1
+        && request.resource.data.postCount == 0
+        && request.resource.data.moderationStatus == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if hasNoPasswordFields(request.resource.data)
+        && (
+          (isOwner(resource.data.creatorUid)
+            && request.resource.data.id == resource.data.id
+            && request.resource.data.creatorUid == resource.data.creatorUid
+            && request.resource.data.moderationStatus == resource.data.moderationStatus
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time)
+          || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'updatedAt'])
+            && request.resource.data.memberCount is int
+            && request.resource.data.memberCount >= 0
+            && (request.resource.data.memberCount - resource.data.memberCount == 1
+                || resource.data.memberCount - request.resource.data.memberCount == 1))
+          || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['postCount', 'updatedAt'])
+            && request.resource.data.postCount is int
+            && request.resource.data.postCount >= 0
+            && (request.resource.data.postCount - resource.data.postCount == 1
+                || resource.data.postCount - request.resource.data.postCount == 1))
+        );
+
+      allow delete: if isOwner(resource.data.creatorUid);
+    }
+
+    // 7. Group Memberships (deterministic ID: groupId_userId)
+    match /groupMembers/{membershipId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.id == membershipId
+        && request.resource.data.groupId is string
+        && request.resource.data.userId == request.auth.uid
+        && membershipId == (request.resource.data.groupId + '_' + request.auth.uid)
+        && request.resource.data.role in ['owner', 'member']
+        && request.resource.data.joinedAt == request.time;
+
+      allow delete: if isOwner(resource.data.userId);
+      allow update: if false;
+    }
+
+    // 8. Group Posts (member-verified creation)
+    match /groupPosts/{postId} {
+      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == postId
+        && request.resource.data.groupId is string
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.content is string
+        && request.resource.data.content.size() >= 3
+        && request.resource.data.content.size() <= 2000
+        && request.resource.data.likeCount == 0
+        && request.resource.data.commentCount == 0
+        && request.resource.data.moderationStatus == 'active'
+        && exists(/databases/$(database)/documents/groupMembers/$(request.resource.data.groupId + '_' + request.auth.uid))
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if hasNoPasswordFields(request.resource.data)
+        && (
+          (isOwner(resource.data.authorUid)
+            && request.resource.data.id == resource.data.id
+            && request.resource.data.groupId == resource.data.groupId
+            && request.resource.data.authorUid == resource.data.authorUid
+            && request.resource.data.moderationStatus == resource.data.moderationStatus
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time)
+          || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'updatedAt'])
+            && request.resource.data.likeCount is int
+            && request.resource.data.likeCount >= 0
+            && (request.resource.data.likeCount - resource.data.likeCount == 1
+                || resource.data.likeCount - request.resource.data.likeCount == 1))
+        );
+
+      allow delete: if isOwner(resource.data.authorUid);
+    }
+
+    // 9. One-to-One Direct Messaging (strict participant-only access)
+    match /conversations/{conversationId} {
+      allow read: if isSignedIn()
+        && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == conversationId
+        && request.resource.data.participantUids is list
+        && request.resource.data.participantUids.size() == 2
+        && request.auth.uid in request.resource.data.participantUids
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.participantUids == resource.data.participantUids
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids;
+
+        allow create: if isSignedIn()
+          && hasNoPasswordFields(request.resource.data)
+          && request.resource.data.id == messageId
+          && request.resource.data.conversationId == conversationId
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 2000
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids
+          && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 10. Content Moderation Reports (write-once by reporter; never publicly readable; admin-only resolution)
+    match /contentReports/{reportId} {
+      allow read: if false;
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == reportId
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.targetType in ['post', 'comment', 'profile', 'group', 'groupPost']
+        && request.resource.data.targetId is string
+        && request.resource.data.reason in ['spam', 'harassment', 'inappropriate', 'misinformation', 'animal_abuse', 'other']
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // 11. User Blocks (private to blocker; prevents blocking self)
+    match /userBlocks/{blockId} {
+      allow read: if isOwner(resource.data.blockerUid);
+
+      allow create: if isSignedIn()
+        && request.resource.data.id == blockId
+        && request.resource.data.blockerUid == request.auth.uid
+        && request.resource.data.blockedUid is string
+        && request.resource.data.blockerUid != request.resource.data.blockedUid
+        && blockId == (request.auth.uid + '_' + request.resource.data.blockedUid)
+        && request.resource.data.createdAt == request.time;
+
+      allow delete: if isOwner(resource.data.blockerUid);
+      allow update: if false;
+    }
+
+    // 12. Community Notifications (recipient reads/marks read; actor creates for recipient)
+    match /communityNotifications/{notificationId} {
+      allow read: if isOwner(resource.data.recipientUid);
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == notificationId
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.recipientUid is string
+        && request.resource.data.recipientUid != request.auth.uid
+        && request.resource.data.type in ['follow', 'comment', 'reply', 'group_post', 'message']
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isOwner(resource.data.recipientUid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+
+      allow delete: if isOwner(resource.data.recipientUid);
+    }
+
+    // =========================================================================
+    // Phase 6 — PlayWithPet Adoption & Lost/Found Module Rules (Spark Free Tier)
+    // =========================================================================
+
+    // 1. Adoption Listings (owner-managed; admin-only verificationStatus & moderationStatus)
     match /adoptionListings/{listingId} {
-      allow read, write: if false;
+      allow read: if isSignedIn()
+        && (
+          isOwner(resource.data.ownerUid)
+          || (isModerationActiveOrFlagged(resource.data)
+              && resource.data.status in ['AVAILABLE', 'ADOPTED'])
+        );
+
+      allow create: if isSignedIn()
+        && hasNoSensitiveContactFields(request.resource.data)
+        && request.resource.data.id == listingId
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.petName is string
+        && request.resource.data.petName.size() >= 2
+        && request.resource.data.species in ['Dog', 'Cat', 'Bird', 'Rabbit', 'Other']
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.areaLabel is string
+        && request.resource.data.areaLabel.size() >= 2
+        && request.resource.data.status in ['AVAILABLE', 'PAUSED']
+        && request.resource.data.verificationStatus == 'UNVERIFIED'
+        && request.resource.data.moderationStatus == 'active'
+        && request.resource.data.applicationCount == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if hasNoSensitiveContactFields(request.resource.data)
+        && (
+          (isOwner(resource.data.ownerUid)
+            && request.resource.data.id == resource.data.id
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.verificationStatus == resource.data.verificationStatus
+            && request.resource.data.moderationStatus == resource.data.moderationStatus
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.status in ['AVAILABLE', 'PAUSED', 'ADOPTED', 'CLOSED']
+            && request.resource.data.updatedAt == request.time)
+          || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applicationCount', 'updatedAt'])
+            && request.resource.data.applicationCount is int
+            && request.resource.data.applicationCount == resource.data.applicationCount + 1)
+        );
+
+      allow delete: if isOwner(resource.data.ownerUid);
+    }
+
+    // 2. Adoption Applications (private between applicant and listing owner; deterministic ID prevents duplicates)
+    match /adoptionApplications/{applicationId} {
+      allow read: if isSignedIn()
+        && (isOwner(resource.data.applicantUid) || isOwner(resource.data.listingOwnerUid));
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == applicationId
+        && request.resource.data.applicantUid == request.auth.uid
+        && request.resource.data.listingId is string
+        && request.resource.data.listingOwnerUid is string
+        && request.resource.data.applicantUid != request.resource.data.listingOwnerUid
+        && applicationId == (request.resource.data.listingId + '_' + request.auth.uid)
+        && exists(/databases/$(database)/documents/adoptionListings/$(request.resource.data.listingId))
+        && get(/databases/$(database)/documents/adoptionListings/$(request.resource.data.listingId)).data.ownerUid == request.resource.data.listingOwnerUid
+        && get(/databases/$(database)/documents/adoptionListings/$(request.resource.data.listingId)).data.status == 'AVAILABLE'
+        && request.resource.data.experienceText is string
+        && request.resource.data.experienceText.size() >= 10
+        && request.resource.data.carePlanText is string
+        && request.resource.data.carePlanText.size() >= 10
+        && request.resource.data.status == 'SUBMITTED'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.listingId == resource.data.listingId
+        && request.resource.data.listingOwnerUid == resource.data.listingOwnerUid
+        && request.resource.data.applicantUid == resource.data.applicantUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && (
+          (isOwner(resource.data.applicantUid)
+            && resource.data.status in ['SUBMITTED', 'UNDER_REVIEW']
+            && request.resource.data.status == 'WITHDRAWN')
+          || (isOwner(resource.data.listingOwnerUid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ownerNote', 'updatedAt'])
+            && (
+              (resource.data.status == 'SUBMITTED' && request.resource.data.status in ['UNDER_REVIEW', 'APPROVED', 'REJECTED'])
+              || (resource.data.status == 'UNDER_REVIEW' && request.resource.data.status in ['APPROVED', 'REJECTED'])
+            ))
+        );
+
+      allow delete: if false;
+    }
+
+    // 3. Lost & Found Pet Reports (approximate locations only; owner controls active/reunited/closed)
+    match /lostFoundReports/{reportId} {
+      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+
+      allow create: if isSignedIn()
+        && hasNoSensitiveContactFields(request.resource.data)
+        && request.resource.data.id == reportId
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.reportType in ['LOST PET', 'FOUND PET']
+        && request.resource.data.species in ['Dog', 'Cat', 'Bird', 'Rabbit', 'Other']
+        && request.resource.data.identifyingCharacteristics is string
+        && request.resource.data.identifyingCharacteristics.size() >= 5
+        && request.resource.data.areaLabel is string
+        && request.resource.data.areaLabel.size() >= 2
+        && request.resource.data.status == 'ACTIVE'
+        && request.resource.data.verificationStatus == 'UNVERIFIED'
+        && request.resource.data.moderationStatus == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(resource.data.ownerUid)
+        && hasNoSensitiveContactFields(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.reportType == resource.data.reportType
+        && request.resource.data.verificationStatus == resource.data.verificationStatus
+        && request.resource.data.moderationStatus == resource.data.moderationStatus
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.status in ['ACTIVE', 'REUNITED', 'CLOSED', 'EXPIRED']
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner(resource.data.ownerUid);
+    }
+
+    // 4. Listing & Lost/Found Safety Reports (private to moderation admins; write-once)
+    match /listingReports/{reportId} {
+      allow read: if false;
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == reportId
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.targetType in ['adoption_listing', 'lost_found_report', 'user']
+        && request.resource.data.targetId is string
+        && request.resource.data.reason in ['scam_or_fraud', 'suspicious_pricing', 'animal_welfare', 'inaccurate_info', 'harassment', 'spam', 'other']
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // 5. Organization & Listing Verification Requests (users submit request; admin approves offline)
+    match /verificationRequests/{requestId} {
+      allow read: if isOwner(resource.data.requesterUid);
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == requestId
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.targetType in ['organization', 'adoption_listing']
+        && request.resource.data.status == 'PENDING_VERIFICATION'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // 6. Adoption & Lost/Found Notifications (recipient reads/marks read; actor creates)
+    match /adoptionNotifications/{notificationId} {
+      allow read: if isOwner(resource.data.recipientUid);
+
+      allow create: if isSignedIn()
+        && hasNoPasswordFields(request.resource.data)
+        && request.resource.data.id == notificationId
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.recipientUid is string
+        && request.resource.data.recipientUid != request.auth.uid
+        && request.resource.data.type in ['application_received', 'application_status', 'contact_update', 'lost_found_activity', 'reunited_update']
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isOwner(resource.data.recipientUid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+
+      allow delete: if isOwner(resource.data.recipientUid);
     }
 
     match /lostFoundListings/{listingId} {

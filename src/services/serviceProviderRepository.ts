@@ -1,198 +1,182 @@
 import {
   collection,
   doc,
+  DocumentSnapshot,
   getDoc,
   getDocs,
   limit,
   orderBy,
   query,
-  Timestamp,
+  startAfter,
   where,
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '@/config/firebase';
 import { mapFirestoreErrorToMessage } from '@/services/migrationCore';
-import { normalizeCategoryId, getServiceCategoryDefinition } from '@/services/serviceDiscoveryCore';
+import {
+  parseServiceProviderDocument,
+  parseServiceReviewDocument,
+} from '@/services/serviceDiscoveryCore';
 import type {
-  ProviderLocation,
   ServiceProvider,
+  ServiceProviderPageResult,
   ServiceProviderRepository,
   ServiceProviderReview,
-  ServiceReviewSummary,
 } from '@/types/service';
 
 export const SERVICE_PROVIDERS_COLLECTION = 'serviceProviders';
-export const SERVICE_REVIEWS_SUBCOLLECTION = 'reviews';
+export const SERVICE_CATEGORIES_COLLECTION = 'serviceCategories';
+export const PROVIDER_REVIEWS_COLLECTION = 'providerReviews';
+export const DEFAULT_PROVIDERS_PAGE_SIZE = 25;
+const CACHE_TTL_MS = 5 * 60 * 1000;
 
-function asTrimmedString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
+interface CachedEntry<T> {
+  value: T;
+  fetchedAtMs: number;
 }
 
-function asFiniteNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+let firstPageCache: CachedEntry<ServiceProviderPageResult> | null = null;
+const providerByIdCache = new Map<string, CachedEntry<ServiceProvider | null>>();
+const reviewsByProviderCache = new Map<
+  string,
+  CachedEntry<ServiceProviderReview[]>
+>();
+
+function isFresh(entry: { fetchedAtMs: number } | undefined | null): boolean {
+  return Boolean(entry && Date.now() - entry.fetchedAtMs < CACHE_TTL_MS);
 }
 
-function asIsoString(value: unknown): string | null {
-  if (value instanceof Timestamp) {
-    return value.toDate().toISOString();
-  }
-  if (
-    typeof value === 'object' &&
-    value !== null &&
-    'toDate' in value &&
-    typeof (value as { toDate?: unknown }).toDate === 'function'
-  ) {
-    try {
-      const date = (value as { toDate: () => Date }).toDate();
-      return date instanceof Date ? date.toISOString() : null;
-    } catch {
-      return null;
-    }
-  }
-  return asTrimmedString(value);
+export function clearServiceProviderCache(): void {
+  firstPageCache = null;
+  providerByIdCache.clear();
+  reviewsByProviderCache.clear();
 }
 
-function parseProviderLocation(raw: unknown): ProviderLocation {
-  const loc =
-    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  return {
-    address: asTrimmedString(loc.address),
-    areaLabel: asTrimmedString(loc.areaLabel),
-    city: asTrimmedString(loc.city),
-    latitude: asFiniteNumber(loc.latitude),
-    longitude: asFiniteNumber(loc.longitude),
-    serviceRadiusKm: asFiniteNumber(loc.serviceRadiusKm),
-  };
-}
-
-function parseReviewSummary(raw: unknown): ServiceReviewSummary | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const data = raw as Record<string, unknown>;
-  const avg = asFiniteNumber(data.averageRating);
-  const count = asFiniteNumber(data.reviewCount);
-  if (avg === null || count === null || count <= 0 || avg <= 0) {
-    return null;
-  }
-  return {
-    averageRating: Math.round(avg * 10) / 10,
-    reviewCount: Math.floor(count),
-  };
-}
-
-export function mapFirestoreDocToProvider(
-  docId: string,
-  data: Record<string, unknown>
-): ServiceProvider | null {
-  const name = asTrimmedString(data.name);
-  const categoryId = normalizeCategoryId(data.categoryId ?? data.category);
-  if (!name || !categoryId) return null;
-
-  const isActive = data.isActive === true;
-  if (!isActive) return null;
-
-  const categoryDef = getServiceCategoryDefinition(categoryId);
-  const servicesOffered = Array.isArray(data.servicesOffered)
-    ? data.servicesOffered
-        .map((item) => asTrimmedString(item))
-        .filter((item): item is string => Boolean(item))
-    : [];
-
-  return {
-    id: docId,
-    name,
-    categoryId,
-    categoryLabel: asTrimmedString(data.categoryLabel) ?? categoryDef.label,
-    description: asTrimmedString(data.description),
-    profileImageUrl: asTrimmedString(data.profileImageUrl),
-    phone: asTrimmedString(data.phone),
-    email: asTrimmedString(data.email),
-    website: asTrimmedString(data.website),
-    openingHours: asTrimmedString(data.openingHours),
-    servicesOffered,
-    location: parseProviderLocation(data.location),
-    featured: data.featured === true,
-    isActive,
-    reviewSummary: parseReviewSummary(data.reviewSummary),
-    distanceKm: null,
-    createdAt: asIsoString(data.createdAt),
-    updatedAt: asIsoString(data.updatedAt),
-  };
-}
-
-export function mapFirestoreDocToReview(
-  docId: string,
-  providerId: string,
-  data: Record<string, unknown>
-): ServiceProviderReview | null {
-  const rating = asFiniteNumber(data.rating);
-  const comment = asTrimmedString(data.comment);
-  const authorName = asTrimmedString(data.authorName);
-  const authorUid = asTrimmedString(data.authorUid);
-  if (
-    rating === null ||
-    rating < 1 ||
-    rating > 5 ||
-    !comment ||
-    !authorName ||
-    !authorUid
-  ) {
-    return null;
-  }
-
-  return {
-    id: docId,
-    providerId,
-    authorUid,
-    authorName,
-    rating,
-    comment,
-    createdAt: asIsoString(data.createdAt) ?? '',
-  };
-}
+export const mapFirestoreDocToProvider = parseServiceProviderDocument;
+export const mapFirestoreDocToReview = parseServiceReviewDocument;
 
 export const firestoreServiceProviderRepository: ServiceProviderRepository = {
   async listProviders(): Promise<ServiceProvider[]> {
+    const page = await firestoreServiceProviderRepository.listProvidersPage({
+      pageSize: DEFAULT_PROVIDERS_PAGE_SIZE,
+    });
+    return page.providers;
+  },
+
+  async listProvidersPage(options?: {
+    pageSize?: number;
+    cursor?: unknown | null;
+    forceRefresh?: boolean;
+  }): Promise<ServiceProviderPageResult> {
+    const pageSize = Math.min(
+      Math.max(1, options?.pageSize ?? DEFAULT_PROVIDERS_PAGE_SIZE),
+      100
+    );
+    const cursor = (options?.cursor as DocumentSnapshot | null | undefined) ?? null;
+    const forceRefresh = options?.forceRefresh ?? false;
+
+    if (!cursor && !forceRefresh && isFresh(firstPageCache) && firstPageCache) {
+      return firstPageCache.value;
+    }
+
     const db = getFirebaseFirestore();
     if (!db) {
-      return [];
+      return {
+        providers: [],
+        invalidCount: 0,
+        hasMore: false,
+        cursor: null,
+      };
     }
 
     try {
       const providersRef = collection(db, SERVICE_PROVIDERS_COLLECTION);
-      const q = query(
-        providersRef,
-        where('isActive', '==', true),
-        limit(100)
-      );
+      // Request one extra document to know reliably whether another page exists
+      // without running a separate count query or requiring composite indexes.
+      const q = cursor
+        ? query(
+            providersRef,
+            where('isActive', '==', true),
+            startAfter(cursor),
+            limit(pageSize + 1)
+          )
+        : query(
+            providersRef,
+            where('isActive', '==', true),
+            limit(pageSize + 1)
+          );
+
       const snapshot = await getDocs(q);
+      const docs = snapshot.docs;
+      const hasMore = docs.length > pageSize;
+      const pageDocs = hasMore ? docs.slice(0, pageSize) : docs;
+
       const providers: ServiceProvider[] = [];
-      snapshot.forEach((docSnap) => {
-        const parsed = mapFirestoreDocToProvider(
+      let invalidCount = 0;
+
+      for (const docSnap of pageDocs) {
+        const parsed = parseServiceProviderDocument(
           docSnap.id,
           docSnap.data() as Record<string, unknown>
         );
         if (parsed) {
           providers.push(parsed);
+          providerByIdCache.set(parsed.id, {
+            value: parsed,
+            fetchedAtMs: Date.now(),
+          });
+        } else {
+          invalidCount += 1;
         }
-      });
-      return providers;
+      }
+
+      const result: ServiceProviderPageResult = {
+        providers,
+        invalidCount,
+        hasMore,
+        cursor: pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null,
+      };
+
+      if (!cursor) {
+        firstPageCache = {
+          value: result,
+          fetchedAtMs: Date.now(),
+        };
+      }
+
+      return result;
     } catch (error) {
       throw new Error(mapFirestoreErrorToMessage(error));
     }
   },
 
   async getProviderById(providerId: string): Promise<ServiceProvider | null> {
+    const cleanId = providerId.trim();
+    if (!cleanId) return null;
+
+    const cached = providerByIdCache.get(cleanId);
+    if (isFresh(cached) && cached) {
+      return cached.value;
+    }
+
     const db = getFirebaseFirestore();
-    if (!db || !providerId.trim()) return null;
+    if (!db) return null;
 
     try {
-      const providerRef = doc(db, SERVICE_PROVIDERS_COLLECTION, providerId);
+      const providerRef = doc(db, SERVICE_PROVIDERS_COLLECTION, cleanId);
       const snapshot = await getDoc(providerRef);
-      if (!snapshot.exists()) return null;
-      return mapFirestoreDocToProvider(
-        snapshot.id,
-        snapshot.data() as Record<string, unknown>
-      );
+      const parsed = snapshot.exists()
+        ? parseServiceProviderDocument(
+            snapshot.id,
+            snapshot.data() as Record<string, unknown>
+          )
+        : null;
+
+      providerByIdCache.set(cleanId, {
+        value: parsed,
+        fetchedAtMs: Date.now(),
+      });
+      return parsed;
     } catch (error) {
       throw new Error(mapFirestoreErrorToMessage(error));
     }
@@ -201,28 +185,42 @@ export const firestoreServiceProviderRepository: ServiceProviderRepository = {
   async listProviderReviews(
     providerId: string
   ): Promise<ServiceProviderReview[]> {
+    const cleanId = providerId.trim();
+    if (!cleanId) return [];
+
+    const cached = reviewsByProviderCache.get(cleanId);
+    if (isFresh(cached) && cached) {
+      return cached.value;
+    }
+
     const db = getFirebaseFirestore();
-    if (!db || !providerId.trim()) return [];
+    if (!db) return [];
 
     try {
-      const reviewsRef = collection(
-        db,
-        SERVICE_PROVIDERS_COLLECTION,
-        providerId,
-        SERVICE_REVIEWS_SUBCOLLECTION
+      const reviewsRef = collection(db, PROVIDER_REVIEWS_COLLECTION);
+      const q = query(
+        reviewsRef,
+        where('providerId', '==', cleanId),
+        limit(50)
       );
-      const q = query(reviewsRef, orderBy('createdAt', 'desc'), limit(50));
       const snapshot = await getDocs(q);
       const reviews: ServiceProviderReview[] = [];
       snapshot.forEach((docSnap) => {
-        const parsed = mapFirestoreDocToReview(
+        const parsed = parseServiceReviewDocument(
           docSnap.id,
-          providerId,
+          cleanId,
           docSnap.data() as Record<string, unknown>
         );
         if (parsed) {
           reviews.push(parsed);
         }
+      });
+
+      reviews.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+      reviewsByProviderCache.set(cleanId, {
+        value: reviews,
+        fetchedAtMs: Date.now(),
       });
       return reviews;
     } catch (error) {

@@ -1,10 +1,17 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/colors';
+import { Palette, Pastels } from '@/constants/colors';
 import { Radius, Spacing, Typography } from '@/constants/spacing';
 
-type BadgeTone = 'primary' | 'success' | 'warning' | 'accent' | 'info' | 'neutral';
+type BadgeTone =
+  | 'primary'
+  | 'success'
+  | 'warning'
+  | 'accent'
+  | 'info'
+  | 'neutral'
+  | 'lavender';
 
 interface BadgeProps {
   label: string;
@@ -13,11 +20,12 @@ interface BadgeProps {
 
 const TONE_MAP: Record<BadgeTone, { bg: string; text: string }> = {
   primary: { bg: Palette.primarySoft, text: Palette.primaryDark },
-  success: { bg: Palette.successSoft, text: Palette.success },
-  warning: { bg: Palette.warningSoft, text: '#B97214' },
-  accent: { bg: Palette.accentSoft, text: '#C56D24' },
-  info: { bg: Palette.infoSoft, text: '#2563EB' },
-  neutral: { bg: '#EFEFF3', text: Palette.secondaryText },
+  success: { bg: Pastels.mintGreen, text: '#226526' },
+  warning: { bg: Pastels.peach, text: '#A84E14' },
+  accent: { bg: Pastels.softPink, text: '#A62B47' },
+  info: { bg: Pastels.skyBlue, text: '#1C4FB8' },
+  lavender: { bg: Pastels.lavender, text: '#5728B8' },
+  neutral: { bg: '#EFE8DC', text: Palette.secondaryText },
 };
 
 export function Badge({ label, tone = 'neutral' }: BadgeProps) {
@@ -32,7 +40,7 @@ export function Badge({ label, tone = 'neutral' }: BadgeProps) {
 const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.sm + 2,
+    paddingHorizontal: Spacing.sm + 3,
     paddingVertical: Spacing.xs,
     borderRadius: Radius.pill,
   },

@@ -23,7 +23,11 @@ function AuthNavigationGuard({ children }: { children: React.ReactNode }) {
     rootSegment === '(tabs)' ||
     rootSegment === 'pet' ||
     rootSegment === 'cloud-backup' ||
-    rootSegment === 'service';
+    rootSegment === 'service' ||
+    rootSegment === 'bookings' ||
+    rootSegment === 'community' ||
+    rootSegment === 'adoption' ||
+    rootSegment === 'lost-found';
   const isAuthRoute = rootSegment === '(auth)';
 
   useEffect(() => {
@@ -101,6 +105,90 @@ export default function RootLayout() {
             <Stack.Screen
               name="service/[id]"
               options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="service/book/[id]"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="bookings/index"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="bookings/[id]"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="community/create"
+              options={{ animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen
+              name="community/post/[id]"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="community/user/[uid]"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="community/user/follows"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="community/groups/index"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="community/groups/[id]"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="community/messages/index"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="community/messages/[id]"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="community/notifications"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="adoption/index"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="adoption/[id]"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="adoption/create"
+              options={{ animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen
+              name="adoption/apply/[id]"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="adoption/applications"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="adoption/notifications"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="lost-found/index"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="lost-found/[id]"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="lost-found/create"
+              options={{ animation: 'slide_from_bottom' }}
             />
             <Stack.Screen
               name="pet/add"

@@ -1,4 +1,6 @@
+export * from './adoption';
 export * from './appointment';
+export * from './community';
 export * from './firestore';
 export * from './healthRecord';
 export * from './media';

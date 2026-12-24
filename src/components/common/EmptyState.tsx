@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/colors';
-import { Radius, Spacing, Typography } from '@/constants/spacing';
+import { Palette, Pastels } from '@/constants/colors';
+import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { AppButton } from './AppButton';
 
 interface EmptyStateProps {
@@ -24,7 +24,7 @@ export function EmptyState({
   return (
     <View style={styles.container}>
       <View style={styles.iconCircle}>
-        <Ionicons name={iconName} size={32} color={Palette.primary} />
+        <Ionicons name={iconName} size={30} color={Palette.primaryDark} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>
@@ -43,17 +43,18 @@ export function EmptyState({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: Spacing.xxl,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: Palette.border,
+    ...Shadows.card,
   },
   iconCircle: {
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: Palette.primarySoft,
+    backgroundColor: Pastels.peach,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.md,
@@ -68,7 +69,7 @@ const styles = StyleSheet.create({
     ...Typography.body,
     color: Palette.mutedText,
     textAlign: 'center',
-    maxWidth: 280,
+    maxWidth: 290,
   },
   button: {
     marginTop: Spacing.lg,

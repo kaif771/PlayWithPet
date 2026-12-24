@@ -6,6 +6,7 @@ import {
   Alert,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,6 +19,7 @@ import { ServiceCard } from '@/components/cards/ServiceCard';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScreenHeader } from '@/components/common/ScreenHeader';
+import { ProviderMapView } from '@/components/services/ProviderMapView';
 import { Palette } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import {
@@ -30,13 +32,19 @@ import {
 import { getRecentlyViewedProviderIds } from '@/services/recentProvidersStorage';
 import {
   attachProviderDistances,
+  DEFAULT_SEARCH_RADIUS_KM,
   filterProviders,
+  MANUAL_AREA_PRESETS,
+  partitionNearbyProviders,
+  SEARCH_RADIUS_OPTIONS_KM,
   selectFeaturedProviders,
-  selectNearbyProviders,
   selectRecentlyViewedProviders,
   SERVICE_CATEGORIES,
 } from '@/services/serviceDiscoveryCore';
-import { firestoreServiceProviderRepository } from '@/services/serviceProviderRepository';
+import {
+  DEFAULT_PROVIDERS_PAGE_SIZE,
+  firestoreServiceProviderRepository,
+} from '@/services/serviceProviderRepository';
 import type {
   ServiceCategoryFilter,
   ServiceProvider,
@@ -57,9 +65,17 @@ export default function ServicesScreen() {
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] =
     useState<ServiceCategoryFilter>('all');
+  const [filterByManualArea, setFilterByManualArea] = useState(false);
+  const [selectedRadiusKm, setSelectedRadiusKm] = useState<number | null>(
+    DEFAULT_SEARCH_RADIUS_KM
+  );
 
   const [providers, setProviders] = useState<ServiceProvider[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<unknown | null>(null);
   const [loadingProviders, setLoadingProviders] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [locationState, setLocationState] =
@@ -70,17 +86,27 @@ export default function ServicesScreen() {
 
   const [areaModalVisible, setAreaModalVisible] = useState(false);
   const [areaDraft, setAreaDraft] = useState('');
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
 
-  const loadDirectory = useCallback(async () => {
-    setLoadingProviders(true);
+  const loadDirectory = useCallback(async (forceRefresh = false) => {
+    if (forceRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoadingProviders(true);
+    }
     setLoadError(null);
     try {
-      const [fetchedProviders, initialLoc, storedRecent] = await Promise.all([
-        firestoreServiceProviderRepository.listProviders(),
+      const [page, initialLoc, storedRecent] = await Promise.all([
+        firestoreServiceProviderRepository.listProvidersPage({
+          pageSize: DEFAULT_PROVIDERS_PAGE_SIZE,
+          forceRefresh,
+        }),
         getInitialLocationState(),
         getRecentlyViewedProviderIds(),
       ]);
-      setProviders(fetchedProviders);
+      setProviders(page.providers);
+      setHasMore(page.hasMore);
+      setNextCursor(page.cursor);
       setLocationState((prev) => ({
         ...initialLoc,
         coordinates: prev.coordinates,
@@ -95,11 +121,12 @@ export default function ServicesScreen() {
       );
     } finally {
       setLoadingProviders(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    loadDirectory();
+    loadDirectory(false);
   }, [loadDirectory]);
 
   useFocusEffect(
@@ -108,6 +135,37 @@ export default function ServicesScreen() {
     }, [])
   );
 
+  const handleLoadMore = async () => {
+    if (loadingMore || !hasMore || !nextCursor) return;
+    setLoadingMore(true);
+    try {
+      const page = await firestoreServiceProviderRepository.listProvidersPage({
+        pageSize: DEFAULT_PROVIDERS_PAGE_SIZE,
+        cursor: nextCursor,
+      });
+      setProviders((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        const merged = [...prev];
+        for (const item of page.providers) {
+          if (!seen.has(item.id)) {
+            merged.push(item);
+          }
+        }
+        return merged;
+      });
+      setHasMore(page.hasMore);
+      setNextCursor(page.cursor);
+    } catch (error) {
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to load additional providers right now.'
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   const handleRequestLocation = () => {
     if (requestingLocation) return;
 
@@ -115,7 +173,11 @@ export default function ServicesScreen() {
       'Find Nearby Pet Services',
       LOCATION_PERMISSION_RATIONALE,
       [
-        { text: 'Use Manual Area', style: 'cancel', onPress: () => setAreaModalVisible(true) },
+        {
+          text: 'Select Area Manually',
+          style: 'cancel',
+          onPress: openAreaSelector,
+        },
         {
           text: 'Allow Location',
           onPress: async () => {
@@ -137,23 +199,14 @@ export default function ServicesScreen() {
     setAreaModalVisible(true);
   };
 
-  const handleSaveManualArea = async () => {
-    const saved = await saveManualArea(areaDraft);
+  const applyManualAreaValue = async (value: string | null) => {
+    const saved = await saveManualArea(value);
     setLocationState((prev) => ({
       ...prev,
       manualAreaLabel: saved,
       errorMessage: null,
     }));
-    setAreaModalVisible(false);
-  };
-
-  const handleClearManualArea = async () => {
-    await saveManualArea(null);
-    setAreaDraft('');
-    setLocationState((prev) => ({
-      ...prev,
-      manualAreaLabel: null,
-    }));
+    setFilterByManualArea(Boolean(saved));
     setAreaModalVisible(false);
   };
 
@@ -162,22 +215,33 @@ export default function ServicesScreen() {
     [providers, locationState.coordinates]
   );
 
+  const activeAreaFilter = filterByManualArea
+    ? locationState.manualAreaLabel
+    : null;
+
   const filteredProviders = useMemo(
     () =>
       filterProviders(enrichedProviders, {
         categoryId: selectedCategory,
         query,
+        areaLabel: activeAreaFilter,
       }),
-    [enrichedProviders, selectedCategory, query]
+    [enrichedProviders, selectedCategory, query, activeAreaFilter]
   );
 
-  const nearbyProviders = useMemo(
+  const nearbyPartition = useMemo(
     () =>
-      selectNearbyProviders(filteredProviders, {
+      partitionNearbyProviders(filteredProviders, {
         userCoordinates: locationState.coordinates,
+        radiusKm: selectedRadiusKm,
         manualAreaLabel: locationState.manualAreaLabel,
       }),
-    [filteredProviders, locationState.coordinates, locationState.manualAreaLabel]
+    [
+      filteredProviders,
+      locationState.coordinates,
+      selectedRadiusKm,
+      locationState.manualAreaLabel,
+    ]
   );
 
   const featuredProviders = useMemo(
@@ -189,6 +253,17 @@ export default function ServicesScreen() {
     () => selectRecentlyViewedProviders(enrichedProviders, recentIds),
     [enrichedProviders, recentIds]
   );
+
+  const hasActiveFilters = Boolean(
+    query.trim() || selectedCategory !== 'all' || filterByManualArea
+  );
+
+  const clearFilters = () => {
+    setQuery('');
+    setSelectedCategory('all');
+    setFilterByManualArea(false);
+    setSelectedRadiusKm(DEFAULT_SEARCH_RADIUS_KM);
+  };
 
   const openProviderDetails = (provider: ServiceProvider) => {
     router.push({
@@ -205,11 +280,6 @@ export default function ServicesScreen() {
     });
   };
 
-  const clearFilters = () => {
-    setQuery('');
-    setSelectedCategory('all');
-  };
-
   const activeAreaLabel =
     locationState.detectedAreaLabel ||
     locationState.manualAreaLabel ||
@@ -221,10 +291,35 @@ export default function ServicesScreen() {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadDirectory(true)}
+            tintColor={Palette.primary}
+          />
+        }
       >
         <ScreenHeader
           title="Local Pet Services"
           subtitle="Verified care providers near your area"
+          rightSlot={
+            <Pressable
+              onPress={() => router.push('/bookings')}
+              accessibilityRole="button"
+              accessibilityLabel="View my service bookings"
+              style={({ pressed }) => [
+                styles.bookingsHeaderBtn,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={16}
+                color={Palette.primary}
+              />
+              <Text style={styles.bookingsHeaderText}>Bookings</Text>
+            </Pressable>
+          }
         />
 
         {/* Location & Manual Area Card */}
@@ -247,9 +342,13 @@ export default function ServicesScreen() {
               </Text>
               <Text style={styles.locationSubtitle}>
                 {locationState.coordinates
-                  ? 'Distances shown from your one-time location check'
+                  ? `GPS active${
+                      selectedRadiusKm
+                        ? ` • Within ${selectedRadiusKm} km`
+                        : ' • Any distance'
+                    }`
                   : locationState.manualAreaLabel
-                    ? 'Manual area active • Distances require GPS'
+                    ? `Manual area: ${locationState.manualAreaLabel}`
                     : 'Choose an area manually or check current location once'}
               </Text>
             </View>
@@ -260,12 +359,17 @@ export default function ServicesScreen() {
               <Text style={styles.locationNoticeText}>
                 {locationState.errorMessage}
               </Text>
-              {locationState.permission === 'denied' &&
-              !locationState.canAskAgain ? (
-                <Pressable onPress={openDeviceLocationSettings} hitSlop={8}>
-                  <Text style={styles.settingsLink}>Open Settings</Text>
+              <View style={styles.locationNoticeLinks}>
+                {locationState.permission === 'denied' &&
+                !locationState.canAskAgain ? (
+                  <Pressable onPress={openDeviceLocationSettings} hitSlop={8}>
+                    <Text style={styles.settingsLink}>Open Settings</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable onPress={openAreaSelector} hitSlop={8}>
+                  <Text style={styles.settingsLink}>Select Area Manually</Text>
                 </Pressable>
-              ) : null}
+              </View>
             </View>
           ) : null}
 
@@ -296,6 +400,51 @@ export default function ServicesScreen() {
               style={styles.locationBtn}
             />
           </View>
+
+          {/* Search radius chips when GPS coordinates exist */}
+          {locationState.coordinates ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.radiusRow}
+            >
+              {SEARCH_RADIUS_OPTIONS_KM.map((km) => {
+                const active = selectedRadiusKm === km;
+                return (
+                  <Pressable
+                    key={km}
+                    onPress={() => setSelectedRadiusKm(km)}
+                    style={[styles.radiusChip, active && styles.radiusChipActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.radiusText,
+                        active && styles.radiusTextActive,
+                      ]}
+                    >
+                      Within {km} km
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                onPress={() => setSelectedRadiusKm(null)}
+                style={[
+                  styles.radiusChip,
+                  selectedRadiusKm === null && styles.radiusChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.radiusText,
+                    selectedRadiusKm === null && styles.radiusTextActive,
+                  ]}
+                >
+                  Any Distance
+                </Text>
+              </Pressable>
+            </ScrollView>
+          ) : null}
         </View>
 
         {/* Search Bar */}
@@ -304,7 +453,7 @@ export default function ServicesScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search vets, grooming, boarding, emergency..."
+            placeholder="Search by provider, service, or area..."
             placeholderTextColor={Palette.mutedText}
             style={styles.searchInput}
             accessibilityLabel="Search local pet services"
@@ -319,6 +468,43 @@ export default function ServicesScreen() {
             </Pressable>
           ) : null}
         </View>
+
+        {/* Active Area Filter + Clear Filters Bar */}
+        {locationState.manualAreaLabel || hasActiveFilters ? (
+          <View style={styles.activeFiltersRow}>
+            {locationState.manualAreaLabel ? (
+              <Pressable
+                onPress={() => setFilterByManualArea((prev) => !prev)}
+                style={[
+                  styles.areaFilterPill,
+                  filterByManualArea && styles.areaFilterPillActive,
+                ]}
+              >
+                <Ionicons
+                  name="funnel-outline"
+                  size={13}
+                  color={
+                    filterByManualArea ? Palette.white : Palette.secondaryText
+                  }
+                />
+                <Text
+                  style={[
+                    styles.areaFilterText,
+                    filterByManualArea && styles.areaFilterTextActive,
+                  ]}
+                >
+                  Area: {locationState.manualAreaLabel}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {hasActiveFilters ? (
+              <Pressable onPress={clearFilters} hitSlop={8}>
+                <Text style={styles.clearFiltersLink}>Clear Filters</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* 8 Categories + All */}
         <ScrollView
@@ -372,6 +558,59 @@ export default function ServicesScreen() {
         </ScrollView>
 
         {/* Loading, Error, Empty, or Provider Sections */}
+        {filteredProviders.length > 0 && !loadingProviders && !loadError ? (
+          <View style={styles.viewModeBar}>
+            <Pressable
+              onPress={() => setViewMode('list')}
+              accessibilityRole="button"
+              style={[
+                styles.viewModeBtn,
+                viewMode === 'list' && styles.viewModeBtnActive,
+              ]}
+            >
+              <Ionicons
+                name="list-outline"
+                size={15}
+                color={
+                  viewMode === 'list' ? Palette.white : Palette.secondaryText
+                }
+              />
+              <Text
+                style={[
+                  styles.viewModeText,
+                  viewMode === 'list' && styles.viewModeTextActive,
+                ]}
+              >
+                List
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setViewMode('map')}
+              accessibilityRole="button"
+              style={[
+                styles.viewModeBtn,
+                viewMode === 'map' && styles.viewModeBtnActive,
+              ]}
+            >
+              <Ionicons
+                name="map-outline"
+                size={15}
+                color={
+                  viewMode === 'map' ? Palette.white : Palette.secondaryText
+                }
+              />
+              <Text
+                style={[
+                  styles.viewModeText,
+                  viewMode === 'map' && styles.viewModeTextActive,
+                ]}
+              >
+                Map
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {loadingProviders ? (
           <View style={styles.stateCard}>
             <ActivityIndicator size="large" color={Palette.primary} />
@@ -385,36 +624,43 @@ export default function ServicesScreen() {
             title="Unable to Load Services"
             description={loadError}
             actionLabel="Try Again"
-            onAction={loadDirectory}
+            onAction={() => loadDirectory(true)}
           />
         ) : providers.length === 0 ? (
-          <View style={styles.sectionsWrap}>
-            {recentlyViewedProviders.length === 0 ? (
-              <EmptyState
-                iconName="storefront-outline"
-                title="No Local Providers Listed Yet"
-                description="Verified local veterinary clinics, groomers, boarders, and emergency services will appear here once published for your region. PlayWithPet never shows fake listings."
-                actionLabel="Refresh Directory"
-                onAction={loadDirectory}
-              />
-            ) : null}
-          </View>
+          <EmptyState
+            iconName="storefront-outline"
+            title="No Local Providers Listed Yet"
+            description="Verified local veterinary clinics, groomers, boarders, and emergency services will appear here once published for your region. PlayWithPet never shows fake listings."
+            actionLabel="Refresh Directory"
+            onAction={() => loadDirectory(true)}
+          />
         ) : filteredProviders.length === 0 ? (
           <EmptyState
             iconName="search-outline"
             title="No Matching Services"
-            description="No verified providers match your current search keyword or category."
+            description="No verified providers match your current search, category, or area filter."
             actionLabel="Clear Filters"
             onAction={clearFilters}
+          />
+        ) : viewMode === 'map' ? (
+          <ProviderMapView
+            providers={filteredProviders}
+            userCoordinates={locationState.coordinates}
+            onSelectProvider={openProviderDetails}
+            onFallbackToList={() => setViewMode('list')}
           />
         ) : (
           <View style={styles.sectionsWrap}>
             {/* Nearby Services Section */}
             <View style={styles.sectionBlock}>
-              <Text style={styles.sectionTitle}>Nearby Services</Text>
-              {nearbyProviders.length > 0 ? (
+              <Text style={styles.sectionTitle}>
+                {locationState.coordinates && selectedRadiusKm
+                  ? `Nearby Services (Within ${selectedRadiusKm} km)`
+                  : 'Nearby Services'}
+              </Text>
+              {nearbyPartition.nearbyWithDistance.length > 0 ? (
                 <View style={styles.listGap}>
-                  {nearbyProviders.slice(0, 5).map((provider) => (
+                  {nearbyPartition.nearbyWithDistance.map((provider) => (
                     <ServiceCard
                       key={`nearby-${provider.id}`}
                       provider={provider}
@@ -425,13 +671,36 @@ export default function ServicesScreen() {
               ) : (
                 <View style={styles.sectionEmptyCard}>
                   <Text style={styles.sectionEmptyText}>
-                    {locationState.coordinates || locationState.manualAreaLabel
-                      ? 'No providers matched your selected area yet.'
-                      : 'Allow one-time location or select an area above to highlight nearby providers.'}
+                    {locationState.coordinates
+                      ? `No providers with coordinates found within ${
+                          selectedRadiusKm ?? 'selected'
+                        } km. Try expanding the search radius.`
+                      : locationState.manualAreaLabel
+                        ? `No providers matched "${locationState.manualAreaLabel}" yet.`
+                        : 'Allow one-time location or select an area above to highlight nearby providers.'}
                   </Text>
                 </View>
               )}
             </View>
+
+            {/* Providers without map coordinates (handled separately when GPS active) */}
+            {locationState.coordinates &&
+            nearbyPartition.withoutCoordinates.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <Text style={styles.sectionTitle}>
+                  Area-Listed Providers (Distance Unavailable)
+                </Text>
+                <View style={styles.listGap}>
+                  {nearbyPartition.withoutCoordinates.map((provider) => (
+                    <ServiceCard
+                      key={`nocoord-${provider.id}`}
+                      provider={provider}
+                      onPress={() => openProviderDetails(provider)}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
 
             {/* Featured Providers Section */}
             {featuredProviders.length > 0 ? (
@@ -469,7 +738,7 @@ export default function ServicesScreen() {
             {/* All Directory Results */}
             <View style={styles.sectionBlock}>
               <Text style={styles.sectionTitle}>
-                Directory ({filteredProviders.length})
+                All Matching Providers ({filteredProviders.length})
               </Text>
               <View style={styles.listGap}>
                 {filteredProviders.map((provider) => (
@@ -480,12 +749,23 @@ export default function ServicesScreen() {
                   />
                 ))}
               </View>
+
+              {hasMore ? (
+                <AppButton
+                  title={loadingMore ? 'Loading More...' : 'Load More Providers'}
+                  variant="outline"
+                  loading={loadingMore}
+                  onPress={handleLoadMore}
+                  fullWidth
+                  style={styles.loadMoreBtn}
+                />
+              ) : null}
             </View>
           </View>
         )}
       </ScrollView>
 
-      {/* Manual Area Modal */}
+      {/* Manual Area Modal with Presets */}
       <Modal
         visible={areaModalVisible}
         transparent
@@ -505,28 +785,57 @@ export default function ServicesScreen() {
               </Pressable>
             </View>
             <Text style={styles.modalSubtitle}>
-              Enter your city or neighborhood to filter local pet services without sharing GPS coordinates.
+              Pick a quick area or enter your neighborhood to filter services without sharing GPS coordinates.
             </Text>
+
+            <View style={styles.presetWrap}>
+              {MANUAL_AREA_PRESETS.map((preset) => {
+                const selected =
+                  areaDraft.trim().toLowerCase() === preset.toLowerCase();
+                return (
+                  <Pressable
+                    key={preset}
+                    onPress={() => setAreaDraft(preset)}
+                    style={[
+                      styles.presetChip,
+                      selected && styles.presetChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.presetText,
+                        selected && styles.presetTextActive,
+                      ]}
+                    >
+                      {preset}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
             <TextInput
               value={areaDraft}
               onChangeText={setAreaDraft}
-              placeholder="e.g., Downtown, Austin, Brooklyn..."
+              placeholder="Or type any neighborhood / city..."
               placeholderTextColor={Palette.mutedText}
               style={styles.modalInput}
-              autoFocus
             />
             <View style={styles.modalBtnRow}>
               <AppButton
                 title="Clear"
                 variant="outline"
                 compact
-                onPress={handleClearManualArea}
+                onPress={() => {
+                  setAreaDraft('');
+                  applyManualAreaValue(null);
+                }}
                 style={styles.modalBtn}
               />
               <AppButton
                 title="Save Area"
                 compact
-                onPress={handleSaveManualArea}
+                onPress={() => applyManualAreaValue(areaDraft)}
                 style={styles.modalBtn}
               />
             </View>
@@ -550,13 +859,13 @@ const styles = StyleSheet.create({
   },
   locationCard: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     borderWidth: 1,
     borderColor: Palette.border,
-    padding: Spacing.md + 2,
+    padding: Spacing.lg,
     marginBottom: Spacing.md,
     gap: Spacing.sm + 2,
-    ...Shadows.subtle,
+    ...Shadows.card,
   },
   locationTopRow: {
     flexDirection: 'row',
@@ -564,9 +873,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm + 2,
   },
   locationIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.md,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: Palette.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -593,6 +902,10 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: '#9A5B0A',
   },
+  locationNoticeLinks: {
+    flexDirection: 'row',
+    gap: Spacing.lg,
+  },
   settingsLink: {
     ...Typography.caption,
     color: Palette.primary,
@@ -605,22 +918,81 @@ const styles = StyleSheet.create({
   locationBtn: {
     flex: 1,
   },
+  radiusRow: {
+    gap: Spacing.xs + 2,
+    paddingTop: 2,
+  },
+  radiusChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Palette.borderStrong,
+    backgroundColor: Palette.background,
+  },
+  radiusChipActive: {
+    backgroundColor: Palette.infoSoft,
+    borderColor: Palette.info,
+  },
+  radiusText: {
+    ...Typography.micro,
+    color: Palette.secondaryText,
+  },
+  radiusTextActive: {
+    color: '#1D4ED8',
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.md,
+    borderRadius: Radius.pill,
     borderWidth: 1,
-    borderColor: Palette.borderStrong,
-    paddingHorizontal: Spacing.md,
-    minHeight: 48,
+    borderColor: Palette.border,
+    paddingHorizontal: Spacing.lg,
+    minHeight: 50,
     gap: Spacing.sm,
+    ...Shadows.subtle,
   },
   searchInput: {
     flex: 1,
     ...Typography.body,
     color: Palette.charcoal,
     paddingVertical: Spacing.sm,
+  },
+  activeFiltersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: Spacing.sm + 2,
+    gap: Spacing.sm,
+  },
+  areaFilterPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    backgroundColor: Palette.white,
+    borderWidth: 1,
+    borderColor: Palette.borderStrong,
+  },
+  areaFilterPillActive: {
+    backgroundColor: Palette.charcoal,
+    borderColor: Palette.charcoal,
+  },
+  areaFilterText: {
+    ...Typography.caption,
+    color: Palette.secondaryText,
+    fontWeight: '600',
+  },
+  areaFilterTextActive: {
+    color: Palette.white,
+  },
+  clearFiltersLink: {
+    ...Typography.caption,
+    color: Palette.primary,
+    fontWeight: '700',
   },
   filterRow: {
     paddingVertical: Spacing.md,
@@ -677,6 +1049,9 @@ const styles = StyleSheet.create({
   listGap: {
     gap: Spacing.md,
   },
+  loadMoreBtn: {
+    marginTop: Spacing.sm,
+  },
   sectionEmptyCard: {
     backgroundColor: Palette.white,
     borderRadius: Radius.md,
@@ -713,6 +1088,31 @@ const styles = StyleSheet.create({
     ...Typography.body,
     color: Palette.mutedText,
   },
+  presetWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs + 2,
+  },
+  presetChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 3,
+    borderRadius: Radius.pill,
+    backgroundColor: Palette.background,
+    borderWidth: 1,
+    borderColor: Palette.borderStrong,
+  },
+  presetChipActive: {
+    backgroundColor: Palette.primarySoft,
+    borderColor: Palette.primary,
+  },
+  presetText: {
+    ...Typography.caption,
+    color: Palette.secondaryText,
+    fontWeight: '600',
+  },
+  presetTextActive: {
+    color: Palette.primaryDark,
+  },
   modalInput: {
     borderWidth: 1,
     borderColor: Palette.borderStrong,
@@ -729,5 +1129,52 @@ const styles = StyleSheet.create({
   },
   modalBtn: {
     flex: 1,
+  },
+  bookingsHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Palette.primarySoft,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: '#F9D3D3',
+    minHeight: 40,
+  },
+  bookingsHeaderText: {
+    ...Typography.caption,
+    color: Palette.primaryDark,
+    fontWeight: '700',
+  },
+  viewModeBar: {
+    flexDirection: 'row',
+    backgroundColor: Palette.white,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    padding: 4,
+    marginBottom: Spacing.md,
+    gap: 4,
+  },
+  viewModeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 38,
+    borderRadius: Radius.sm,
+  },
+  viewModeBtnActive: {
+    backgroundColor: Palette.primary,
+  },
+  viewModeText: {
+    ...Typography.caption,
+    fontWeight: '700',
+    color: Palette.secondaryText,
+  },
+  viewModeTextActive: {
+    color: Palette.white,
   },
 });

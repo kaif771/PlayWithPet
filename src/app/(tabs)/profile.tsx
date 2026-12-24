@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,9 +18,16 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { UserAvatar } from '@/components/common/UserAvatar';
-import { Palette } from '@/constants/colors';
+import { Palette, Pastels } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
+import {
+  checkForLatestGitHubUpdate,
+  downloadAndInstallAndroidApk,
+  getInstalledAppVersion,
+  openUnknownAppInstallSettings,
+  type UpdateCheckResult,
+} from '@/services/appUpdateService';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -34,6 +43,85 @@ export default function ProfileScreen() {
     resetOnboarding,
     restoreDemoPet,
   } = useApp();
+
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [updateModalVisible, setUpdateModalVisible] = useState(false);
+  const [downloadingUpdate, setDownloadingUpdate] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [showInstallPermissionHelp, setShowInstallPermissionHelp] = useState(false);
+
+  const installedVersion = useMemo(() => getInstalledAppVersion(), []);
+
+  const handleCheckForUpdates = async () => {
+    setCheckingUpdate(true);
+    setUpdateError(null);
+    setShowInstallPermissionHelp(false);
+    try {
+      const result = await checkForLatestGitHubUpdate();
+      setUpdateResult(result);
+
+      if (result.status === 'up_to_date') {
+        Alert.alert(
+          'PlayWithPet is Up to Date',
+          `You are running the latest published version (v${result.currentVersion}).`
+        );
+        return;
+      }
+
+      if (result.status === 'no_apk_asset') {
+        Alert.alert(
+          `Release v${result.latestRelease.version} Found`,
+          'A newer release tag exists on GitHub, but no Android APK asset has been attached to it yet.'
+        );
+        return;
+      }
+
+      setDownloadProgress(0);
+      setUpdateModalVisible(true);
+    } catch (error) {
+      Alert.alert(
+        'Update Check Failed',
+        error instanceof Error
+          ? error.message
+          : 'Could not check GitHub Releases right now.'
+      );
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleDownloadAndInstall = async () => {
+    if (!updateResult?.latestRelease.apkDownloadUrl || !updateResult.latestRelease.apkAssetName) {
+      return;
+    }
+
+    setDownloadingUpdate(true);
+    setDownloadProgress(0);
+    setUpdateError(null);
+    setShowInstallPermissionHelp(false);
+
+    try {
+      await downloadAndInstallAndroidApk({
+        downloadUrl: updateResult.latestRelease.apkDownloadUrl,
+        assetName: updateResult.latestRelease.apkAssetName,
+        releasePageUrl: updateResult.latestRelease.htmlUrl,
+        onProgress: setDownloadProgress,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unable to download or launch the installer.';
+      setUpdateError(message);
+      if (message.toLowerCase().includes('unknown apps')) {
+        setShowInstallPermissionHelp(true);
+      }
+    } finally {
+      setDownloadingUpdate(false);
+    }
+  };
 
   const backupSubtitle = React.useMemo(() => {
     if (!cloudSyncSummary || cloudSyncSummary.status === 'never_backed_up') {
@@ -141,8 +229,8 @@ export default function ProfileScreen() {
             onPress={() => router.push('/(tabs)/pets')}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
-            <View style={[styles.menuIcon, { backgroundColor: Palette.primarySoft }]}>
-              <Ionicons name="paw" size={19} color={Palette.primary} />
+            <View style={[styles.menuIcon, { backgroundColor: Pastels.lavender }]}>
+              <Ionicons name="paw" size={19} color="#5B2DC6" />
             </View>
             <View style={styles.menuTextCol}>
               <Text style={styles.menuTitle}>My Pets</Text>
@@ -156,11 +244,47 @@ export default function ProfileScreen() {
           <View style={styles.divider} />
 
           <Pressable
+            onPress={() => router.push('/bookings')}
+            style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+          >
+            <View style={[styles.menuIcon, { backgroundColor: Pastels.peach }]}>
+              <Ionicons name="calendar-outline" size={19} color="#B9571B" />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>My Service Bookings</Text>
+              <Text style={styles.menuSubtitle}>
+                Upcoming & past local pet appointments
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+          </Pressable>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            onPress={() => router.push('/adoption/applications')}
+            style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+          >
+            <View style={[styles.menuIcon, { backgroundColor: Pastels.softPink }]}>
+              <Ionicons name="heart-outline" size={19} color="#B83353" />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Adoption & Applications</Text>
+              <Text style={styles.menuSubtitle}>
+                Saved applications & rehoming listings
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+          </Pressable>
+
+          <View style={styles.divider} />
+
+          <Pressable
             onPress={() => router.push('/cloud-backup')}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
-            <View style={[styles.menuIcon, { backgroundColor: Palette.infoSoft }]}>
-              <Ionicons name="cloud-upload-outline" size={19} color={Palette.info} />
+            <View style={[styles.menuIcon, { backgroundColor: Pastels.skyBlue }]}>
+              <Ionicons name="cloud-upload-outline" size={19} color="#1E52C7" />
             </View>
             <View style={styles.menuTextCol}>
               <Text style={styles.menuTitle}>Cloud Backup & Sync</Text>
@@ -237,11 +361,47 @@ export default function ProfileScreen() {
             </View>
             <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
           </Pressable>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            onPress={handleCheckForUpdates}
+            disabled={checkingUpdate}
+            style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+          >
+            <View style={[styles.menuIcon, { backgroundColor: Palette.primarySoft }]}>
+              <Ionicons name="cloud-download-outline" size={19} color={Palette.primaryDark} />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Check for App Updates</Text>
+              <Text style={styles.menuSubtitle}>
+                {checkingUpdate
+                  ? 'Checking GitHub Releases...'
+                  : `Installed v${installedVersion} • GitHub Releases APK`}
+              </Text>
+            </View>
+            {checkingUpdate ? (
+              <ActivityIndicator size="small" color={Palette.primary} />
+            ) : (
+              <Badge label="Update" tone="primary" />
+            )}
+          </Pressable>
         </View>
 
         <AppButton
+          title={checkingUpdate ? 'Checking Updates...' : 'Update From GitHub Release'}
+          variant="pastel"
+          pastelColor={Pastels.peach}
+          iconName="cloud-download-outline"
+          loading={checkingUpdate}
+          onPress={handleCheckForUpdates}
+          fullWidth
+          style={styles.logoutBtn}
+        />
+
+        <AppButton
           title="Logout"
-          variant="outline"
+          variant="destructive"
           iconName="log-out-outline"
           onPress={handleLogout}
           loading={authSubmitting}
@@ -250,9 +410,93 @@ export default function ProfileScreen() {
         />
 
         <Text style={styles.versionNote}>
-          PlayWithPet • Firebase Auth + Local SQLite Pet Care
+          PlayWithPet v{installedVersion} • Firebase Auth + Local SQLite Pet Care
         </Text>
       </ScrollView>
+
+      <Modal
+        visible={updateModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!downloadingUpdate) setUpdateModalVisible(false);
+        }}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeaderRow}>
+              <View style={[styles.menuIcon, { backgroundColor: Palette.primarySoft }]}>
+                <Ionicons name="download-outline" size={20} color={Palette.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Update Available</Text>
+                <Text style={styles.modalSubtitle}>
+                  v{updateResult?.currentVersion ?? installedVersion} → v
+                  {updateResult?.latestRelease.version}
+                </Text>
+              </View>
+            </View>
+
+            <ScrollView style={styles.releaseNotesScroll}>
+              <Text style={styles.releaseNotesLabel}>Release Notes</Text>
+              <Text style={styles.releaseNotesBody}>
+                {updateResult?.latestRelease.releaseNotes ||
+                  'Improvements and bug fixes.'}
+              </Text>
+            </ScrollView>
+
+            {downloadingUpdate ? (
+              <View style={styles.progressSection}>
+                <View style={styles.progressTrack}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { width: `${Math.round(downloadProgress * 100)}%` },
+                    ]}
+                  />
+                </View>
+                <Text style={styles.progressText}>
+                  Downloading APK ({Math.round(downloadProgress * 100)}%)...
+                </Text>
+              </View>
+            ) : null}
+
+            {updateError ? (
+              <View style={styles.updateErrorBox}>
+                <Text style={styles.updateErrorText}>{updateError}</Text>
+                {showInstallPermissionHelp ? (
+                  <AppButton
+                    title="Allow Unknown App Installs"
+                    variant="outline"
+                    compact
+                    iconName="settings-outline"
+                    onPress={openUnknownAppInstallSettings}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+
+            <View style={styles.modalBtnRow}>
+              <AppButton
+                title="Later"
+                variant="outline"
+                compact
+                disabled={downloadingUpdate}
+                onPress={() => setUpdateModalVisible(false)}
+                style={styles.modalBtn}
+              />
+              <AppButton
+                title={downloadingUpdate ? 'Downloading...' : 'Update Now'}
+                compact
+                iconName="cloud-download-outline"
+                loading={downloadingUpdate}
+                onPress={handleDownloadAndInstall}
+                style={styles.modalBtn}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -271,7 +515,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: Spacing.xl,
     borderWidth: 1,
     borderColor: Palette.border,
@@ -296,7 +540,7 @@ const styles = StyleSheet.create({
   },
   menuCard: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     borderWidth: 1,
     borderColor: Palette.border,
     overflow: 'hidden',
@@ -313,9 +557,9 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.background,
   },
   menuIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.md,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -337,12 +581,91 @@ const styles = StyleSheet.create({
     marginLeft: 66,
   },
   logoutBtn: {
-    marginTop: Spacing.xl,
+    marginTop: Spacing.md,
   },
   versionNote: {
     ...Typography.caption,
     color: Palette.mutedText,
     textAlign: 'center',
     marginTop: Spacing.lg,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(20, 22, 26, 0.5)',
+    justifyContent: 'center',
+    padding: Spacing.xl,
+  },
+  modalCard: {
+    backgroundColor: Palette.white,
+    borderRadius: Radius.lg,
+    padding: Spacing.xl,
+    gap: Spacing.md,
+    ...Shadows.card,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  modalTitle: {
+    ...Typography.sectionTitle,
+    color: Palette.charcoal,
+  },
+  modalSubtitle: {
+    ...Typography.caption,
+    color: Palette.primaryDark,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  releaseNotesScroll: {
+    maxHeight: 160,
+    backgroundColor: Palette.background,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+  },
+  releaseNotesLabel: {
+    ...Typography.caption,
+    fontWeight: '700',
+    color: Palette.charcoal,
+    marginBottom: 4,
+  },
+  releaseNotesBody: {
+    ...Typography.body,
+    color: Palette.secondaryText,
+  },
+  progressSection: {
+    gap: 6,
+  },
+  progressTrack: {
+    height: 8,
+    backgroundColor: Palette.border,
+    borderRadius: Radius.pill,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: Palette.primary,
+  },
+  progressText: {
+    ...Typography.caption,
+    color: Palette.secondaryText,
+    textAlign: 'right',
+  },
+  updateErrorBox: {
+    backgroundColor: Palette.primarySoft,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  updateErrorText: {
+    ...Typography.caption,
+    color: Palette.primaryDark,
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  modalBtn: {
+    flex: 1,
   },
 });

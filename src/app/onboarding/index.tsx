@@ -13,8 +13,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Image } from 'react-native';
 import { AppButton } from '@/components/common/AppButton';
-import { Palette } from '@/constants/colors';
+import { Palette, Pastels } from '@/constants/colors';
+import { PET_BUNDLED_IMAGES } from '@/constants/petAssets';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 
@@ -22,7 +24,7 @@ interface OnboardingSlide {
   id: string;
   title: string;
   description: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  image: keyof typeof PET_BUNDLED_IMAGES;
   secondaryIcon: React.ComponentProps<typeof Ionicons>['name'];
   accentBg: string;
   accentColor: string;
@@ -34,10 +36,10 @@ const SLIDES: OnboardingSlide[] = [
     id: 'slide-1',
     title: "Your Pet's Health, Organized",
     description:
-      'Keep digital pet profiles, vaccination logs, medication schedules, and upcoming vet reminders all in one safe place.',
-    icon: 'medkit',
+      'Keep digital pet profiles, vaccination logs, medication schedules, and upcoming vet reminders safe offline.',
+    image: 'hero',
     secondaryIcon: 'notifications',
-    accentBg: Palette.primarySoft,
+    accentBg: Pastels.peach,
     accentColor: Palette.primary,
     highlights: ['Digital Pet Profiles', 'Vaccine & Vet Reminders'],
   },
@@ -45,23 +47,23 @@ const SLIDES: OnboardingSlide[] = [
     id: 'slide-2',
     title: 'Discover Your Pet Community',
     description:
-      'Connect with friendly pet parents nearby, share favorite moments, and organize safe neighborhood playdates.',
-    icon: 'people',
+      'Connect with friendly pet parents, join topic groups, share moments, and message safely.',
+    image: 'dog',
     secondaryIcon: 'heart',
-    accentBg: Palette.accentSoft,
-    accentColor: '#D97724',
-    highlights: ['Playdate Ideas', 'Pet Owner Stories'],
+    accentBg: Pastels.lavender,
+    accentColor: '#5B2DC6',
+    highlights: ['Topic Groups', 'Safe 1:1 Chat'],
   },
   {
     id: 'slide-3',
-    title: 'Everything Your Pet Needs',
+    title: 'Services, Adoption & Lost Pet Help',
     description:
-      'Browse sample veterinarians, groomers, pet stores, parks, and verified foster & adoption highlights.',
-    icon: 'storefront',
+      'Explore nearby veterinary clinics, book appointments, apply for adoption, or reunite lost pets.',
+    image: 'smallPets',
     secondaryIcon: 'paw',
-    accentBg: Palette.successSoft,
-    accentColor: Palette.success,
-    highlights: ['Care Services Directory', 'Adoption Highlights'],
+    accentBg: Pastels.mintGreen,
+    accentColor: '#256D29',
+    highlights: ['Local Pet Services', 'Adoption & Lost/Found'],
   },
 ];
 
@@ -136,7 +138,11 @@ export default function OnboardingScreen() {
                   { backgroundColor: item.accentBg },
                 ]}
               >
-                <Ionicons name={item.icon} size={72} color={item.accentColor} />
+                <Image
+                  source={PET_BUNDLED_IMAGES[item.image]}
+                  style={{ width: 204, height: 204, borderRadius: 102 }}
+                  resizeMode="cover"
+                />
                 <View
                   style={[
                     styles.floatingBadge,

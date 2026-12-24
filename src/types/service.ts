@@ -10,6 +10,19 @@ export type ServiceCategoryId =
 
 export type ServiceCategoryFilter = 'all' | ServiceCategoryId;
 
+export type ProviderVerificationStatus =
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'REJECTED'
+  | 'SUSPENDED';
+
+export type BookingStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'COMPLETED';
+
 export interface ServiceCategoryDefinition {
   id: ServiceCategoryId;
   label: string;
@@ -49,31 +62,38 @@ export interface ServiceReviewSummary {
 export interface ServiceProviderReview {
   id: string;
   providerId: string;
+  providerName: string | null;
+  bookingId: string | null;
   authorUid: string;
   authorName: string;
   rating: number;
   comment: string;
   createdAt: string;
+  updatedAt: string;
 }
 
-export type ServiceBookingStatus =
-  | 'requested'
-  | 'confirmed'
-  | 'completed'
-  | 'cancelled';
+export interface BookingPetSummary {
+  petId: string;
+  petName: string;
+  species: string;
+  breed: string;
+}
 
 export interface ServiceBookingRequest {
   id: string;
   providerId: string;
   providerName: string;
+  providerCategoryLabel: string;
   ownerUid: string;
-  petId: string;
+  petSummary: BookingPetSummary;
   serviceName: string;
   requestedDate: string; // YYYY-MM-DD
   requestedTime: string; // HH:mm
   notes: string | null;
-  status: ServiceBookingStatus;
+  status: BookingStatus;
+  rejectionReason: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface ServiceProvider {
@@ -91,6 +111,9 @@ export interface ServiceProvider {
   location: ProviderLocation;
   featured: boolean;
   isActive: boolean;
+  verificationStatus: ProviderVerificationStatus;
+  bookingEnabled: boolean;
+  availableSlots: string[];
   reviewSummary: ServiceReviewSummary | null;
   distanceKm: number | null;
   createdAt: string | null;
@@ -103,8 +126,25 @@ export interface ServiceProviderFilter {
   areaLabel?: string | null;
 }
 
+export interface NearbyProvidersPartition {
+  nearbyWithDistance: ServiceProvider[];
+  withoutCoordinates: ServiceProvider[];
+}
+
+export interface ServiceProviderPageResult {
+  providers: ServiceProvider[];
+  invalidCount: number;
+  hasMore: boolean;
+  cursor: unknown | null;
+}
+
 export interface ServiceProviderRepository {
   listProviders(): Promise<ServiceProvider[]>;
+  listProvidersPage(options?: {
+    pageSize?: number;
+    cursor?: unknown | null;
+    forceRefresh?: boolean;
+  }): Promise<ServiceProviderPageResult>;
   getProviderById(providerId: string): Promise<ServiceProvider | null>;
   listProviderReviews(providerId: string): Promise<ServiceProviderReview[]>;
 }

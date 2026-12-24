@@ -71,7 +71,7 @@ export function ServiceCard({
             </Text>
             {hasGenuineRating && provider.reviewSummary ? (
               <View style={styles.ratingPill}>
-                <Ionicons name="star" size={12} color="#E69B3A" />
+                <Ionicons name="star" size={12} color={Palette.primary} />
                 <Text style={styles.ratingText}>
                   {provider.reviewSummary.averageRating.toFixed(1)} (
                   {provider.reviewSummary.reviewCount})
@@ -154,7 +154,7 @@ export function ServiceCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: Spacing.lg,
     borderWidth: 1,
     borderColor: Palette.border,
@@ -165,23 +165,24 @@ const styles = StyleSheet.create({
     padding: Spacing.md + 2,
   },
   pressed: {
-    opacity: 0.92,
+    opacity: 0.9,
+    transform: [{ scale: 0.99 }],
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   avatarImage: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.md,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     marginRight: Spacing.md,
     backgroundColor: Palette.background,
   },
   iconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.md,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.md,

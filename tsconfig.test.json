@@ -14,6 +14,9 @@
     }
   },
   "include": [
+    "src/services/adoptionCore.ts",
+    "src/services/appUpdateCore.ts",
+    "src/services/communityCore.ts",
     "src/services/migrationCore.ts",
     "src/services/serviceDiscoveryCore.ts",
     "src/utils/mediaMetadata.ts",

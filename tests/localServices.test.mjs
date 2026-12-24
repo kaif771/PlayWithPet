@@ -6,6 +6,9 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const {
+  DEFAULT_SEARCH_RADIUS_KM,
+  MANUAL_AREA_PRESETS,
+  SEARCH_RADIUS_OPTIONS_KM,
   SERVICE_CATEGORIES,
   attachProviderDistances,
   buildDirectionsUrl,
@@ -14,10 +17,16 @@ const {
   formatDistanceLabel,
   formatPhoneForDialer,
   normalizeCategoryId,
+  parseServiceProviderDocument,
+  parseServiceReviewDocument,
+  partitionNearbyProviders,
   selectFeaturedProviders,
   selectNearbyProviders,
   selectRecentlyViewedProviders,
 } = require('../.tmp-test/services/serviceDiscoveryCore.js');
+const {
+  mapFirestoreErrorToMessage,
+} = require('../.tmp-test/services/migrationCore.js');
 
 function makeProvider(overrides = {}) {
   return {
@@ -27,17 +36,17 @@ function makeProvider(overrides = {}) {
     categoryLabel: 'Veterinary Clinics',
     description: 'General checkups and vaccinations',
     profileImageUrl: null,
-    phone: '+1 (555) 123-4567',
+    phone: '+91 98200 12345',
     email: null,
     website: null,
     openingHours: 'Mon-Sat 9am-6pm',
     servicesOffered: ['Vaccinations', 'Checkups'],
     location: {
-      address: '100 Main St',
-      areaLabel: 'Oakwood',
-      city: 'Austin',
-      latitude: 30.2672,
-      longitude: -97.7431,
+      address: '100 Link Road',
+      areaLabel: 'Andheri',
+      city: 'Mumbai',
+      latitude: 19.1197,
+      longitude: 72.8464,
       serviceRadiusKm: 10,
     },
     featured: false,
@@ -50,7 +59,7 @@ function makeProvider(overrides = {}) {
   };
 }
 
-test('1. Categories: includes all 8 required Local Pet Services categories', () => {
+test('1. Categories & Manual Area Presets: includes all 8 categories and Mumbai presets', () => {
   const labels = SERVICE_CATEGORIES.map((c) => c.label);
   assert.deepEqual(labels, [
     'Veterinary Clinics',
@@ -62,33 +71,158 @@ test('1. Categories: includes all 8 required Local Pet Services categories', () 
     'Pet Shops',
     'Pet Emergency Services',
   ]);
-  assert.equal(normalizeCategoryId('Pet Emergency Services'), 'pet-emergency-services');
+  assert.equal(
+    normalizeCategoryId('Pet Emergency Services'),
+    'pet-emergency-services'
+  );
   assert.equal(normalizeCategoryId('pet-walking'), 'pet-walking');
+  assert.deepEqual(MANUAL_AREA_PRESETS, [
+    'Mira Road',
+    'Borivali',
+    'Andheri',
+    'Thane',
+    'Mumbai',
+  ]);
+  assert.ok(SEARCH_RADIUS_OPTIONS_KM.includes(DEFAULT_SEARCH_RADIUS_KM));
 });
 
-test('2. Empty directory: mockServices contains zero fake providers and empty list filters cleanly', () => {
+test('2. Valid and invalid Firestore provider & review parsing', () => {
+  // Flat Firestore schema matching Task 1 fields
+  const validFlat = parseServiceProviderDocument('prov-flat', {
+    name: 'Mira Road Vet Care',
+    category: 'Veterinary Clinics',
+    description: '24/7 consultations',
+    phone: '+91 22 2811 0000',
+    address: 'Shop 4, Shanti Nagar',
+    serviceArea: 'Mira Road',
+    latitude: 19.2852,
+    longitude: 72.8691,
+    openingHours: '9:00 AM - 9:00 PM',
+    services: ['Vaccinations', 'Surgery', ''],
+    isActive: true,
+    isPublished: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+  });
+  assert.ok(validFlat);
+  assert.equal(validFlat.id, 'prov-flat');
+  assert.equal(validFlat.categoryId, 'veterinary-clinics');
+  assert.equal(validFlat.location.areaLabel, 'Mira Road');
+  assert.equal(validFlat.location.latitude, 19.2852);
+  assert.deepEqual(validFlat.servicesOffered, ['Vaccinations', 'Surgery']);
+
+  // Partial or out-of-range coordinates must strip coords rather than fabricate distance
+  const badCoords = parseServiceProviderDocument('prov-bad-coords', {
+    name: 'Thane Groomers',
+    category: 'Pet Grooming',
+    serviceArea: 'Thane',
+    latitude: 195, // invalid latitude > 90
+    longitude: 72.97,
+    isActive: true,
+  });
+  assert.ok(badCoords);
+  assert.equal(badCoords.location.latitude, null);
+  assert.equal(badCoords.location.longitude, null);
+
+  // Inactive, unpublished, missing name, or invalid category must be rejected
+  assert.equal(
+    parseServiceProviderDocument('p-inactive', {
+      name: 'Closed Clinic',
+      category: 'Veterinary Clinics',
+      isActive: false,
+    }),
+    null
+  );
+  assert.equal(
+    parseServiceProviderDocument('p-unpub', {
+      name: 'Draft Clinic',
+      category: 'Veterinary Clinics',
+      isActive: true,
+      isPublished: false,
+    }),
+    null
+  );
+  assert.equal(
+    parseServiceProviderDocument('p-noname', {
+      name: '   ',
+      category: 'Pet Shops',
+      isActive: true,
+    }),
+    null
+  );
+  assert.equal(
+    parseServiceProviderDocument('p-badcat', {
+      name: 'Unknown Biz',
+      category: 'Car Wash',
+      isActive: true,
+    }),
+    null
+  );
+
+  // Review validation
+  assert.equal(
+    parseServiceReviewDocument('rev-bad', 'prov-flat', {
+      rating: 6,
+      comment: 'Too high',
+      authorName: 'A',
+      authorUid: 'u1',
+    }),
+    null
+  );
+  assert.ok(
+    parseServiceReviewDocument('rev-ok', 'prov-flat', {
+      rating: 5,
+      comment: 'Very caring vet',
+      authorName: 'Aditi',
+      authorUid: 'u1',
+    })
+  );
+});
+
+test('3. Empty directory: mockServices contains zero fake providers and empty list filters cleanly', () => {
   const mockFile = fs.readFileSync(
     path.join(process.cwd(), 'src', 'data', 'mockServices.ts'),
     'utf8'
   );
-  assert.match(mockFile, /VERIFIED_LOCAL_SERVICES:\s*ServiceProvider\[\]\s*=\s*\[\]/);
+  assert.match(
+    mockFile,
+    /VERIFIED_LOCAL_SERVICES:\s*ServiceProvider\[\]\s*=\s*\[\]/
+  );
   assert.deepEqual(filterProviders([], { categoryId: 'all', query: '' }), []);
 });
 
-test('3. Search & category filtering + Featured & Recently Viewed selectors', () => {
-  const p1 = makeProvider({ id: 'p1', name: 'Oakwood Vet', featured: true });
-  const p2 = makeProvider({
+test('4. Search, category, and service area filters + distance sorting + Featured & Recently Viewed', () => {
+  const pAndheri = makeProvider({
+    id: 'p1',
+    name: 'Andheri Vet Care',
+    featured: true,
+    distanceKm: 4.5,
+  });
+  const pBorivali = makeProvider({
     id: 'p2',
-    name: 'Gentle Paws Groomers',
+    name: 'Borivali Groomers',
     categoryId: 'pet-grooming',
     categoryLabel: 'Pet Grooming',
+    location: {
+      address: 'IC Colony',
+      areaLabel: 'Borivali',
+      city: 'Mumbai',
+      latitude: 19.2403,
+      longitude: 72.8522,
+      serviceRadiusKm: 10,
+    },
     servicesOffered: ['De-shedding'],
     featured: false,
+    distanceKm: 1.8,
   });
   const pInactive = makeProvider({ id: 'p3', name: 'Hidden', isActive: false });
 
-  const list = [p1, p2, pInactive];
-  assert.equal(filterProviders(list, { categoryId: 'all', query: '' }).length, 2);
+  const list = [pAndheri, pBorivali, pInactive];
+  // Sorted by distance ascending when coordinates exist
+  assert.deepEqual(
+    filterProviders(list, { categoryId: 'all', query: '' }).map((p) => p.id),
+    ['p2', 'p1']
+  );
   assert.equal(
     filterProviders(list, { categoryId: 'pet-grooming', query: '' }).length,
     1
@@ -96,6 +230,10 @@ test('3. Search & category filtering + Featured & Recently Viewed selectors', ()
   assert.equal(
     filterProviders(list, { categoryId: 'all', query: 'de-shedding' })[0].id,
     'p2'
+  );
+  assert.deepEqual(
+    filterProviders(list, { areaLabel: 'Borivali' }).map((p) => p.id),
+    ['p2']
   );
   assert.deepEqual(
     selectFeaturedProviders(list).map((p) => p.id),
@@ -107,74 +245,108 @@ test('3. Search & category filtering + Featured & Recently Viewed selectors', ()
   );
 });
 
-test('4. Distance & Nearby selection: computes real distance only with valid GPS and falls back cleanly to manual area', () => {
-  const providerWithCoords = makeProvider({
-    id: 'p-coords',
+test('5. Haversine distance, radius filtering, missing coordinates separation, and denied location fallback', () => {
+  // User at Andheri (19.1197, 72.8464)
+  const userCoords = { latitude: 19.1197, longitude: 72.8464 };
+
+  const borivaliProvider = makeProvider({
+    id: 'p-borivali',
     location: {
-      address: '100 Main St',
-      areaLabel: 'Downtown',
-      city: 'Austin',
-      latitude: 30.28,
-      longitude: -97.74,
+      address: 'IC Colony',
+      areaLabel: 'Borivali',
+      city: 'Mumbai',
+      latitude: 19.2403,
+      longitude: 72.8522,
       serviceRadiusKm: 10,
     },
   });
-  const providerNoCoords = makeProvider({
-    id: 'p-area-only',
+  const puneProvider = makeProvider({
+    id: 'p-pune',
     location: {
-      address: null,
-      areaLabel: 'Oakwood',
-      city: 'Austin',
+      address: 'Koregaon Park',
+      areaLabel: 'Pune',
+      city: 'Pune',
+      latitude: 18.5362,
+      longitude: 73.894,
+      serviceRadiusKm: 10,
+    },
+  });
+  const noCoordsProvider = makeProvider({
+    id: 'p-nocoords',
+    location: {
+      address: 'Sector 4',
+      areaLabel: 'Mira Road',
+      city: 'Thane',
       latitude: null,
       longitude: null,
       serviceRadiusKm: null,
     },
   });
 
-  // Without user GPS coordinates, distance must remain null
-  assert.equal(calculateDistanceKm(null, providerWithCoords.location), null);
+  // Haversine distance (~13.4 km between Andheri and Borivali)
+  const distKm = calculateDistanceKm(userCoords, borivaliProvider.location);
+  assert.ok(distKm !== null && distKm > 10 && distKm < 18);
+
+  // Denied/missing user location never fabricates distances
+  assert.equal(calculateDistanceKm(null, borivaliProvider.location), null);
   assert.equal(formatDistanceLabel(null), null);
 
-  // Manual area selection filters without inventing distances
-  const manualNearby = selectNearbyProviders(
-    [providerWithCoords, providerNoCoords],
-    { userCoordinates: null, manualAreaLabel: 'Oakwood' }
+  // Manual area selection filters without GPS
+  const manualPartition = partitionNearbyProviders(
+    [borivaliProvider, noCoordsProvider],
+    { userCoordinates: null, manualAreaLabel: 'Mira Road' }
   );
-  assert.deepEqual(manualNearby.map((p) => p.id), ['p-area-only']);
-  assert.equal(manualNearby[0].distanceKm, null);
+  assert.deepEqual(
+    manualPartition.nearbyWithDistance.map((p) => p.id),
+    ['p-nocoords']
+  );
+  assert.equal(manualPartition.nearbyWithDistance[0].distanceKm, null);
 
-  // With valid user GPS coordinates, computes genuine distance & sorts nearest first
-  const userCoords = { latitude: 30.2672, longitude: -97.7431 };
+  // When GPS denied and NO manual area set, never silently substitutes a location
+  const emptyLocation = selectNearbyProviders(
+    [borivaliProvider, noCoordsProvider],
+    { userCoordinates: null, manualAreaLabel: null }
+  );
+  assert.deepEqual(emptyLocation, []);
+
+  // With GPS + 25 km radius, keeps Borivali, excludes Pune (> 100 km), and separates missing coordinates
   const enriched = attachProviderDistances(
-    [providerWithCoords, providerNoCoords],
+    [puneProvider, borivaliProvider, noCoordsProvider],
     userCoords
   );
-  assert.equal(typeof enriched[0].distanceKm, 'number');
-  assert.equal(enriched[1].distanceKm, null);
-
-  const gpsNearby = selectNearbyProviders(enriched, { userCoordinates: userCoords });
-  assert.deepEqual(gpsNearby.map((p) => p.id), ['p-coords']);
+  const partition = partitionNearbyProviders(enriched, {
+    userCoordinates: userCoords,
+    radiusKm: 25,
+  });
+  assert.deepEqual(
+    partition.nearbyWithDistance.map((p) => p.id),
+    ['p-borivali']
+  );
+  assert.deepEqual(
+    partition.withoutCoordinates.map((p) => p.id),
+    ['p-nocoords']
+  );
 });
 
-test('5. Call & Directions URL builders + Foreground-only location permission & Firestore rules checks', () => {
-  assert.equal(formatPhoneForDialer('+1 (555) 123-4567'), 'tel:+15551234567');
-  assert.equal(formatPhoneForDialer('Community Info'), null);
+test('6. Call/Directions guards, Firestore permission errors, rules, and foreground-only location config', () => {
+  assert.equal(formatPhoneForDialer('+91 98200 12345'), 'tel:+919820012345');
+  assert.equal(formatPhoneForDialer('Not a phone'), null);
 
   assert.match(
     buildDirectionsUrl({
       address: null,
       areaLabel: null,
       city: null,
-      latitude: 30.2672,
-      longitude: -97.7431,
+      latitude: 19.1197,
+      longitude: 72.8464,
       serviceRadiusKm: null,
     }),
-    /30\.2672,-97\.7431/
+    /19\.1197,72\.8464/
   );
   assert.equal(
     buildDirectionsUrl({
       address: null,
-      areaLabel: null,
+      areaLabel: 'Mira Road',
       city: null,
       latitude: null,
       longitude: null,
@@ -182,6 +354,17 @@ test('5. Call & Directions URL builders + Foreground-only location permission & 
     }),
     null
   );
+
+  // Firestore permission & offline error mapping
+  const permErr = Object.assign(new Error('Missing or insufficient permissions'), {
+    code: 'permission-denied',
+  });
+  assert.match(mapFirestoreErrorToMessage(permErr), /permission denied/i);
+
+  const offlineErr = Object.assign(new Error('Client is offline'), {
+    code: 'unavailable',
+  });
+  assert.match(mapFirestoreErrorToMessage(offlineErr), /offline|unreachable/i);
 
   // Verify app.json disables background location
   const appJson = JSON.parse(
@@ -194,9 +377,18 @@ test('5. Call & Directions URL builders + Foreground-only location permission & 
   assert.equal(locationPlugin[1].isAndroidBackgroundLocationEnabled, false);
   assert.equal(locationPlugin[1].isIosBackgroundLocationEnabled, false);
 
-  // Verify Firestore rules isolate serviceProviders & keep private user data locked to owner
+  // Verify locationService.ts has no continuous tracking watcher
+  const locSvc = fs.readFileSync(
+    path.join(process.cwd(), 'src', 'services', 'locationService.ts'),
+    'utf8'
+  );
+  assert.equal(locSvc.includes('watchPositionAsync'), false);
+  assert.equal(locSvc.includes('requestBackgroundPermissionsAsync'), false);
+
+  // Verify Firestore rules isolate serviceProviders & keep private user data locked
   const rules = fs.readFileSync(path.join(process.cwd(), 'firestore.rules'), 'utf8');
   assert.match(rules, /match \/serviceProviders\/\{providerId\}/);
-  assert.match(rules, /allow read: if isSignedIn\(\) && resource\.data\.isActive == true;/);
-  assert.match(rules, /match \/serviceBookings\/\{bookingId\}/);
+  assert.match(rules, /resource\.data\.isActive == true/);
+  assert.match(rules, /!?\('isPublished' in resource\.data\)/);
+  assert.match(rules, /allow create, update, delete: if false;/);
 });
