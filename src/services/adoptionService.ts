@@ -72,13 +72,13 @@ export async function listAdoptionListingsPage(options?: {
     const q = options?.cursor
       ? query(
           collection(db, FIRESTORE_COLLECTIONS.ADOPTION_LISTINGS),
-          orderBy('createdAt', 'desc'),
+          where('status', '==', 'AVAILABLE'),
           startAfter(options.cursor),
           limit(pageSize + 1)
         )
       : query(
           collection(db, FIRESTORE_COLLECTIONS.ADOPTION_LISTINGS),
-          orderBy('createdAt', 'desc'),
+          where('status', '==', 'AVAILABLE'),
           limit(pageSize + 1)
         );
 
@@ -95,6 +95,8 @@ export async function listAdoptionListingsPage(options?: {
       );
       if (parsed) items.push(parsed);
     }
+
+    items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
     return {
       items,

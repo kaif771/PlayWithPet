@@ -237,10 +237,12 @@ service cloud.firestore {
     // - Only active, published, verified listings can be read by signed-in users.
     // - Ordinary users cannot create, update, or delete listings (managed by authorized admin process).
     match /serviceProviders/{providerId} {
-      allow read: if isSignedIn()
+      allow get: if isSignedIn()
         && resource.data.isActive == true
         && (!('isPublished' in resource.data) || resource.data.isPublished == true)
         && (!('verificationStatus' in resource.data) || resource.data.verificationStatus == 'VERIFIED');
+      allow list: if isSignedIn()
+        && resource.data.isActive == true;
       allow create, update, delete: if false;
 
       match /reviews/{reviewId} {
@@ -382,7 +384,8 @@ service cloud.firestore {
 
     // 2. Community Posts (text-only; owner manages content, ±1 engagement counters)
     match /communityPosts/{postId} {
-      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow get: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow list: if isSignedIn();
 
       allow create: if isSignedIn()
         && hasNoPasswordFields(request.resource.data)
@@ -452,7 +455,8 @@ service cloud.firestore {
 
     // 4. Comments & Nested Replies
     match /postComments/{commentId} {
-      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow get: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow list: if isSignedIn();
 
       allow create: if isSignedIn()
         && hasNoPasswordFields(request.resource.data)
@@ -515,7 +519,8 @@ service cloud.firestore {
 
     // 6. Community Groups
     match /communityGroups/{groupId} {
-      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow get: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow list: if isSignedIn();
 
       allow create: if isSignedIn()
         && hasNoPasswordFields(request.resource.data)
@@ -576,7 +581,8 @@ service cloud.firestore {
 
     // 8. Group Posts (member-verified creation)
     match /groupPosts/{postId} {
-      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow get: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow list: if isSignedIn();
 
       allow create: if isSignedIn()
         && hasNoPasswordFields(request.resource.data)
@@ -716,11 +722,16 @@ service cloud.firestore {
 
     // 1. Adoption Listings (owner-managed; admin-only verificationStatus & moderationStatus)
     match /adoptionListings/{listingId} {
-      allow read: if isSignedIn()
+      allow get: if isSignedIn()
         && (
           isOwner(resource.data.ownerUid)
           || (isModerationActiveOrFlagged(resource.data)
               && resource.data.status in ['AVAILABLE', 'ADOPTED'])
+        );
+      allow list: if isSignedIn()
+        && (
+          resource.data.status == 'AVAILABLE'
+          || isOwner(resource.data.ownerUid)
         );
 
       allow create: if isSignedIn()
@@ -808,7 +819,8 @@ service cloud.firestore {
 
     // 3. Lost & Found Pet Reports (approximate locations only; owner controls active/reunited/closed)
     match /lostFoundReports/{reportId} {
-      allow read: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow get: if isSignedIn() && isModerationActiveOrFlagged(resource.data);
+      allow list: if isSignedIn();
 
       allow create: if isSignedIn()
         && hasNoSensitiveContactFields(request.resource.data)

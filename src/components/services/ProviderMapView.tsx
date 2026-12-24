@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 
 import { AppButton } from '@/components/common/AppButton';
@@ -115,13 +115,19 @@ export function ProviderMapView({
       }
 
       window.selectProvider = function(id) {
+        var msg = JSON.stringify({ type: 'selectProvider', id: id });
         if (window.ReactNativeWebView) {
-          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selectProvider', id: id }));
+          window.ReactNativeWebView.postMessage(msg);
+        } else if (window.parent && window.parent !== window) {
+          window.parent.postMessage(msg, '*');
         }
       };
     } catch (e) {
+      var errMsg = JSON.stringify({ type: 'mapError' });
       if (window.ReactNativeWebView) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapError' }));
+        window.ReactNativeWebView.postMessage(errMsg);
+      } else if (window.parent && window.parent !== window) {
+        window.parent.postMessage(errMsg, '*');
       }
     }
   </script>
@@ -129,25 +135,43 @@ export function ProviderMapView({
 </html>`;
   }, [mappableProviders, userCoordinates]);
 
-  const handleMessage = (event: WebViewMessageEvent) => {
-    try {
-      const payload = JSON.parse(event.nativeEvent.data) as {
-        type?: string;
-        id?: string;
-      };
-      if (payload.type === 'mapError') {
-        setMapError(true);
-        return;
-      }
-      if (payload.type === 'selectProvider' && payload.id) {
-        const match = mappableProviders.find((p) => p.id === payload.id);
-        if (match) {
-          onSelectProvider(match);
+  const handleBridgePayload = useCallback(
+    (rawData: string) => {
+      try {
+        const payload = JSON.parse(rawData) as {
+          type?: string;
+          id?: string;
+        };
+        if (payload.type === 'mapError') {
+          setMapError(true);
+          return;
         }
+        if (payload.type === 'selectProvider' && payload.id) {
+          const match = mappableProviders.find((p) => p.id === payload.id);
+          if (match) {
+            onSelectProvider(match);
+          }
+        }
+      } catch {
+        // Ignore malformed bridge message
       }
-    } catch {
-      // Ignore malformed bridge message
-    }
+    },
+    [mappableProviders, onSelectProvider]
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onWindowMessage = (event: MessageEvent) => {
+      if (typeof event.data === 'string') {
+        handleBridgePayload(event.data);
+      }
+    };
+    window.addEventListener('message', onWindowMessage);
+    return () => window.removeEventListener('message', onWindowMessage);
+  }, [handleBridgePayload]);
+
+  const handleMessage = (event: WebViewMessageEvent) => {
+    handleBridgePayload(event.nativeEvent.data);
   };
 
   if (mappableProviders.length === 0) {
@@ -195,15 +219,27 @@ export function ProviderMapView({
   return (
     <View style={styles.container}>
       <View style={styles.mapFrame}>
-        <WebView
-          originWhitelist={['*']}
-          source={{ html: mapHtml }}
-          onMessage={handleMessage}
-          onError={() => setMapError(true)}
-          javaScriptEnabled
-          domStorageEnabled
-          style={styles.webview}
-        />
+        {Platform.OS === 'web' ? (
+          React.createElement('iframe', {
+            srcDoc: mapHtml,
+            title: 'Pet Services Map',
+            style: {
+              border: 'none',
+              width: '100%',
+              height: '100%',
+            },
+          })
+        ) : (
+          <WebView
+            originWhitelist={['*']}
+            source={{ html: mapHtml }}
+            onMessage={handleMessage}
+            onError={() => setMapError(true)}
+            javaScriptEnabled
+            domStorageEnabled
+            style={styles.webview}
+          />
+        )}
       </View>
       <View style={styles.captionBar}>
         <Ionicons

@@ -9,6 +9,7 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithCredential,
+  signInWithPopup,
   signOut,
   User,
 } from 'firebase/auth';
@@ -89,6 +90,23 @@ function mapSignInErrorToMessage(error: unknown): {
           'Native Google Sign-In module is not available in Expo Go. Run this app in an Android or iOS development build.',
       };
     }
+    if (error.message.includes('auth/popup-closed-by-user') || error.message.includes('auth/cancelled-popup-request')) {
+      return { cancelled: true, message: '' };
+    }
+    if (error.message.includes('auth/popup-blocked')) {
+      return {
+        cancelled: false,
+        message:
+          'Google sign-in pop-up was blocked by your browser. Allow pop-ups for this site and try again.',
+      };
+    }
+    if (error.message.includes('auth/unauthorized-domain')) {
+      return {
+        cancelled: false,
+        message:
+          'This web domain is not authorized yet. Add localhost under Firebase Console -> Authentication -> Settings -> Authorized domains.',
+      };
+    }
     if (error.message.includes('auth/network-request-failed')) {
       return {
         cancelled: false,
@@ -126,19 +144,11 @@ export async function signInWithGoogle(): Promise<GoogleSignInOutcome> {
     };
   }
 
-  if (!GOOGLE_WEB_CLIENT_ID) {
+  if (Platform.OS !== 'web' && !GOOGLE_WEB_CLIENT_ID) {
     return {
       status: 'error',
       message:
         'Missing EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env. Add the Web client ID from Firebase Console -> Authentication -> Google.',
-    };
-  }
-
-  if (Platform.OS === 'web') {
-    return {
-      status: 'error',
-      message:
-        'Native Google Sign-In is configured for Android and iOS development builds.',
     };
   }
 
@@ -148,6 +158,21 @@ export async function signInWithGoogle(): Promise<GoogleSignInOutcome> {
       status: 'error',
       message: 'Firebase Authentication is not initialized.',
     };
+  }
+
+  if (Platform.OS === 'web') {
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const userCredential = await signInWithPopup(auth, provider);
+      return { status: 'success', user: userCredential.user };
+    } catch (error) {
+      const mapped = mapSignInErrorToMessage(error);
+      if (mapped.cancelled) {
+        return { status: 'cancelled' };
+      }
+      return { status: 'error', message: mapped.message };
+    }
   }
 
   try {

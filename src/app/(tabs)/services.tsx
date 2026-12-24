@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +22,7 @@ import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { ProviderMapView } from '@/components/services/ProviderMapView';
 import { Palette } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { fetchGlobalPetServices } from '@/services/globalPlacesService';
 import {
   getInitialLocationState,
   LOCATION_PERMISSION_RATIONALE,
@@ -46,6 +47,7 @@ import {
   firestoreServiceProviderRepository,
 } from '@/services/serviceProviderRepository';
 import type {
+  Coordinates,
   ServiceCategoryFilter,
   ServiceProvider,
   UserLocationSnapshot,
@@ -77,10 +79,16 @@ export default function ServicesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [directoryNotice, setDirectoryNotice] = useState<string | null>(null);
 
   const [locationState, setLocationState] =
     useState<UserLocationSnapshot>(INITIAL_LOCATION);
+  const [resolvedAreaCoords, setResolvedAreaCoords] =
+    useState<Coordinates | null>(null);
   const [requestingLocation, setRequestingLocation] = useState(false);
+
+  const latestLocationRef = useRef<UserLocationSnapshot>(INITIAL_LOCATION);
+  const latestRadiusRef = useRef<number | null>(DEFAULT_SEARCH_RADIUS_KM);
 
   const [recentIds, setRecentIds] = useState<string[]>([]);
 
@@ -88,42 +96,149 @@ export default function ServicesScreen() {
   const [areaDraft, setAreaDraft] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
 
-  const loadDirectory = useCallback(async (forceRefresh = false) => {
-    if (forceRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoadingProviders(true);
-    }
-    setLoadError(null);
-    try {
-      const [page, initialLoc, storedRecent] = await Promise.all([
-        firestoreServiceProviderRepository.listProvidersPage({
-          pageSize: DEFAULT_PROVIDERS_PAGE_SIZE,
-          forceRefresh,
-        }),
-        getInitialLocationState(),
-        getRecentlyViewedProviderIds(),
-      ]);
-      setProviders(page.providers);
-      setHasMore(page.hasMore);
-      setNextCursor(page.cursor);
-      setLocationState((prev) => ({
-        ...initialLoc,
-        coordinates: prev.coordinates,
-        detectedAreaLabel: prev.detectedAreaLabel ?? initialLoc.detectedAreaLabel,
-      }));
-      setRecentIds(storedRecent);
-    } catch (error) {
-      setLoadError(
-        error instanceof Error
-          ? error.message
-          : 'Unable to load pet service providers right now.'
-      );
-    } finally {
-      setLoadingProviders(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const loadDirectory = useCallback(
+    async (
+      options?:
+        | boolean
+        | {
+            forceRefresh?: boolean;
+            locationOverride?: UserLocationSnapshot;
+            radiusOverride?: number | null;
+          }
+    ) => {
+      const normalized =
+        typeof options === 'boolean'
+          ? { forceRefresh: options }
+          : (options ?? {});
+      const forceRefresh = Boolean(normalized.forceRefresh);
+      const effectiveRadius =
+        'radiusOverride' in normalized
+          ? (normalized.radiusOverride ?? null)
+          : latestRadiusRef.current;
+
+      if (forceRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoadingProviders(true);
+      }
+      setLoadError(null);
+      setDirectoryNotice(null);
+
+      try {
+        let activeLoc = normalized.locationOverride;
+        if (!activeLoc) {
+          const initialLoc = await getInitialLocationState();
+          const prevLoc = latestLocationRef.current;
+          activeLoc = {
+            ...initialLoc,
+            coordinates: prevLoc.coordinates,
+            detectedAreaLabel:
+              prevLoc.detectedAreaLabel ?? initialLoc.detectedAreaLabel,
+            permission:
+              prevLoc.coordinates && prevLoc.permission === 'granted'
+                ? 'granted'
+                : initialLoc.permission,
+          };
+        }
+
+        latestLocationRef.current = activeLoc;
+        setLocationState(activeLoc);
+        if (activeLoc.manualAreaLabel && !normalized.locationOverride) {
+          setFilterByManualArea(true);
+        }
+
+        const [firestoreResult, globalResult, recentResult] =
+          await Promise.allSettled([
+            firestoreServiceProviderRepository.listProvidersPage({
+              pageSize: DEFAULT_PROVIDERS_PAGE_SIZE,
+              forceRefresh,
+            }),
+            fetchGlobalPetServices({
+              coordinates: activeLoc.coordinates,
+              areaLabel: activeLoc.manualAreaLabel,
+              radiusKm: effectiveRadius,
+              forceRefresh,
+            }),
+            getRecentlyViewedProviderIds(),
+          ]);
+
+        if (recentResult.status === 'fulfilled') {
+          setRecentIds(recentResult.value);
+        }
+
+        const firestoreProviders =
+          firestoreResult.status === 'fulfilled'
+            ? firestoreResult.value.providers
+            : [];
+        const osmProviders =
+          globalResult.status === 'fulfilled'
+            ? globalResult.value.providers
+            : [];
+        const nextResolvedCoords =
+          globalResult.status === 'fulfilled'
+            ? globalResult.value.resolvedCoordinates
+            : null;
+        setResolvedAreaCoords(nextResolvedCoords);
+
+        if (firestoreResult.status === 'fulfilled') {
+          setHasMore(firestoreResult.value.hasMore);
+          setNextCursor(firestoreResult.value.cursor);
+        } else {
+          setHasMore(false);
+          setNextCursor(null);
+        }
+
+        const seenIds = new Set<string>();
+        const merged: ServiceProvider[] = [];
+        for (const provider of [...firestoreProviders, ...osmProviders]) {
+          if (!seenIds.has(provider.id)) {
+            seenIds.add(provider.id);
+            merged.push(provider);
+          }
+        }
+        setProviders(merged);
+
+        const firestoreErrorMsg =
+          firestoreResult.status === 'rejected'
+            ? firestoreResult.reason instanceof Error
+              ? firestoreResult.reason.message
+              : 'Unable to load Cloud Firestore verified partners.'
+            : null;
+        const osmErrorMsg =
+          globalResult.status === 'rejected'
+            ? globalResult.reason instanceof Error
+              ? globalResult.reason.message
+              : 'Unable to reach OpenStreetMap global directory.'
+            : null;
+
+        if (firestoreErrorMsg && osmErrorMsg) {
+          setLoadError(
+            `${osmErrorMsg} (${firestoreErrorMsg})`
+          );
+        } else if (osmErrorMsg && firestoreProviders.length === 0) {
+          setLoadError(osmErrorMsg);
+        } else if (firestoreErrorMsg) {
+          setDirectoryNotice(
+            osmProviders.length > 0
+              ? `Showing global OpenStreetMap places. Partner directory note: ${firestoreErrorMsg}`
+              : `Partner directory note: ${firestoreErrorMsg} Select any city below to search real veterinary clinics, groomers, and pet shops globally.`
+          );
+        } else if (osmErrorMsg) {
+          setDirectoryNotice(osmErrorMsg);
+        }
+      } catch (error) {
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to load pet service providers right now.'
+        );
+      } finally {
+        setLoadingProviders(false);
+        setRefreshing(false);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     loadDirectory(false);
@@ -184,7 +299,12 @@ export default function ServicesScreen() {
             setRequestingLocation(true);
             try {
               const nextLoc = await requestForegroundLocationOnce();
+              latestLocationRef.current = nextLoc;
               setLocationState(nextLoc);
+              await loadDirectory({
+                forceRefresh: true,
+                locationOverride: nextLoc,
+              });
             } finally {
               setRequestingLocation(false);
             }
@@ -201,13 +321,25 @@ export default function ServicesScreen() {
 
   const applyManualAreaValue = async (value: string | null) => {
     const saved = await saveManualArea(value);
-    setLocationState((prev) => ({
-      ...prev,
+    const nextLoc: UserLocationSnapshot = {
+      ...latestLocationRef.current,
       manualAreaLabel: saved,
       errorMessage: null,
-    }));
+    };
+    latestLocationRef.current = nextLoc;
+    setLocationState(nextLoc);
     setFilterByManualArea(Boolean(saved));
     setAreaModalVisible(false);
+    await loadDirectory({
+      forceRefresh: false,
+      locationOverride: nextLoc,
+    });
+  };
+
+  const handleSelectRadius = (km: number | null) => {
+    latestRadiusRef.current = km;
+    setSelectedRadiusKm(km);
+    void loadDirectory({ forceRefresh: false, radiusOverride: km });
   };
 
   const enrichedProviders = useMemo(
@@ -219,30 +351,47 @@ export default function ServicesScreen() {
     ? locationState.manualAreaLabel
     : null;
 
-  const filteredProviders = useMemo(
-    () =>
-      filterProviders(enrichedProviders, {
-        categoryId: selectedCategory,
-        query,
-        areaLabel: activeAreaFilter,
-      }),
-    [enrichedProviders, selectedCategory, query, activeAreaFilter]
-  );
+  const filteredProviders = useMemo(() => {
+    const firestoreOnly = enrichedProviders.filter((p) => p.source !== 'osm');
+    const osmOnly = enrichedProviders.filter((p) => p.source === 'osm');
+    const filteredFirestore = filterProviders(firestoreOnly, {
+      categoryId: selectedCategory,
+      query,
+      areaLabel: activeAreaFilter,
+    });
+    const filteredOsm = filterProviders(osmOnly, {
+      categoryId: selectedCategory,
+      query,
+      areaLabel: null,
+    });
+    return [...filteredFirestore, ...filteredOsm];
+  }, [enrichedProviders, selectedCategory, query, activeAreaFilter]);
 
-  const nearbyPartition = useMemo(
-    () =>
-      partitionNearbyProviders(filteredProviders, {
-        userCoordinates: locationState.coordinates,
-        radiusKm: selectedRadiusKm,
-        manualAreaLabel: locationState.manualAreaLabel,
-      }),
-    [
-      filteredProviders,
-      locationState.coordinates,
-      selectedRadiusKm,
-      locationState.manualAreaLabel,
-    ]
-  );
+  const nearbyPartition = useMemo(() => {
+    const partition = partitionNearbyProviders(filteredProviders, {
+      userCoordinates: locationState.coordinates,
+      radiusKm: selectedRadiusKm,
+      manualAreaLabel: locationState.manualAreaLabel,
+    });
+    if (!locationState.coordinates && locationState.manualAreaLabel) {
+      const existingIds = new Set(
+        partition.nearbyWithDistance.map((item) => item.id)
+      );
+      const osmNearby = filteredProviders.filter(
+        (item) => item.source === 'osm' && !existingIds.has(item.id)
+      );
+      return {
+        ...partition,
+        nearbyWithDistance: [...partition.nearbyWithDistance, ...osmNearby],
+      };
+    }
+    return partition;
+  }, [
+    filteredProviders,
+    locationState.coordinates,
+    selectedRadiusKm,
+    locationState.manualAreaLabel,
+  ]);
 
   const featuredProviders = useMemo(
     () => selectFeaturedProviders(filteredProviders),
@@ -300,8 +449,8 @@ export default function ServicesScreen() {
         }
       >
         <ScreenHeader
-          title="Local Pet Services"
-          subtitle="Verified care providers near your area"
+          title="Pet Services Worldwide"
+          subtitle="Verified partners & global care directory in every city"
           rightSlot={
             <Pressable
               onPress={() => router.push('/bookings')}
@@ -401,8 +550,8 @@ export default function ServicesScreen() {
             />
           </View>
 
-          {/* Search radius chips when GPS coordinates exist */}
-          {locationState.coordinates ? (
+          {/* Search radius chips when GPS or geocoded area coordinates exist */}
+          {locationState.coordinates || resolvedAreaCoords ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -413,7 +562,7 @@ export default function ServicesScreen() {
                 return (
                   <Pressable
                     key={km}
-                    onPress={() => setSelectedRadiusKm(km)}
+                    onPress={() => handleSelectRadius(km)}
                     style={[styles.radiusChip, active && styles.radiusChipActive]}
                   >
                     <Text
@@ -427,22 +576,24 @@ export default function ServicesScreen() {
                   </Pressable>
                 );
               })}
-              <Pressable
-                onPress={() => setSelectedRadiusKm(null)}
-                style={[
-                  styles.radiusChip,
-                  selectedRadiusKm === null && styles.radiusChipActive,
-                ]}
-              >
-                <Text
+              {locationState.coordinates ? (
+                <Pressable
+                  onPress={() => handleSelectRadius(null)}
                   style={[
-                    styles.radiusText,
-                    selectedRadiusKm === null && styles.radiusTextActive,
+                    styles.radiusChip,
+                    selectedRadiusKm === null && styles.radiusChipActive,
                   ]}
                 >
-                  Any Distance
-                </Text>
-              </Pressable>
+                  <Text
+                    style={[
+                      styles.radiusText,
+                      selectedRadiusKm === null && styles.radiusTextActive,
+                    ]}
+                  >
+                    Any Distance
+                  </Text>
+                </Pressable>
+              ) : null}
             </ScrollView>
           ) : null}
         </View>
@@ -611,11 +762,22 @@ export default function ServicesScreen() {
           </View>
         ) : null}
 
+        {directoryNotice && !loadingProviders && !loadError ? (
+          <View style={styles.directoryNoticeBanner}>
+            <Ionicons
+              name="information-circle-outline"
+              size={18}
+              color={Palette.info}
+            />
+            <Text style={styles.directoryNoticeText}>{directoryNotice}</Text>
+          </View>
+        ) : null}
+
         {loadingProviders ? (
           <View style={styles.stateCard}>
             <ActivityIndicator size="large" color={Palette.primary} />
             <Text style={styles.stateText}>
-              Loading verified local pet services...
+              Searching pet services nearby and worldwide...
             </Text>
           </View>
         ) : loadError ? (
@@ -627,13 +789,28 @@ export default function ServicesScreen() {
             onAction={() => loadDirectory(true)}
           />
         ) : providers.length === 0 ? (
-          <EmptyState
-            iconName="storefront-outline"
-            title="No Local Providers Listed Yet"
-            description="Verified local veterinary clinics, groomers, boarders, and emergency services will appear here once published for your region. PlayWithPet never shows fake listings."
-            actionLabel="Refresh Directory"
-            onAction={() => loadDirectory(true)}
-          />
+          <View>
+            <EmptyState
+              iconName="earth-outline"
+              title="Search Any City Worldwide"
+              description="Tap Use Location for nearby GPS results, or pick a city below to discover real veterinary clinics, groomers, and pet shops anywhere on Earth."
+              actionLabel="Select City or Area"
+              onAction={openAreaSelector}
+            />
+            <View style={styles.quickWorldCitiesWrap}>
+              {['Borivali', 'Mumbai', 'London', 'New York', 'Tokyo', 'Singapore'].map(
+                (city) => (
+                  <Pressable
+                    key={city}
+                    onPress={() => applyManualAreaValue(city)}
+                    style={styles.presetChip}
+                  >
+                    <Text style={styles.presetText}>{city}</Text>
+                  </Pressable>
+                )
+              )}
+            </View>
+          </View>
         ) : filteredProviders.length === 0 ? (
           <EmptyState
             iconName="search-outline"
@@ -785,7 +962,7 @@ export default function ServicesScreen() {
               </Pressable>
             </View>
             <Text style={styles.modalSubtitle}>
-              Pick a quick area or enter your neighborhood to filter services without sharing GPS coordinates.
+              Pick a quick area or enter any city, town, or neighborhood anywhere in the world (e.g., London, Tokyo, Mumbai, New York).
             </Text>
 
             <View style={styles.presetWrap}>
@@ -817,7 +994,7 @@ export default function ServicesScreen() {
             <TextInput
               value={areaDraft}
               onChangeText={setAreaDraft}
-              placeholder="Or type any neighborhood / city..."
+              placeholder="Type any city or area worldwide (e.g. London, Tokyo, Borivali)..."
               placeholderTextColor={Palette.mutedText}
               style={styles.modalInput}
             />
@@ -905,6 +1082,21 @@ const styles = StyleSheet.create({
   locationNoticeLinks: {
     flexDirection: 'row',
     gap: Spacing.lg,
+  },
+  directoryNoticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Palette.infoSoft,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    marginBottom: Spacing.md,
+  },
+  directoryNoticeText: {
+    flex: 1,
+    ...Typography.caption,
+    color: '#1E40AF',
   },
   settingsLink: {
     ...Typography.caption,
@@ -1092,6 +1284,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.xs + 2,
+  },
+  quickWorldCitiesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: Spacing.xs + 2,
+    marginTop: Spacing.md,
   },
   presetChip: {
     paddingHorizontal: Spacing.md,

@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '@/config/firebase';
+import { getCachedGlobalProviderById } from '@/services/globalPlacesService';
 import { mapFirestoreErrorToMessage } from '@/services/migrationCore';
 import {
   parseServiceProviderDocument,
@@ -154,6 +155,10 @@ export const firestoreServiceProviderRepository: ServiceProviderRepository = {
     const cleanId = providerId.trim();
     if (!cleanId) return null;
 
+    if (cleanId.startsWith('osm-')) {
+      return getCachedGlobalProviderById(cleanId);
+    }
+
     const cached = providerByIdCache.get(cleanId);
     if (isFresh(cached) && cached) {
       return cached.value;
@@ -186,7 +191,7 @@ export const firestoreServiceProviderRepository: ServiceProviderRepository = {
     providerId: string
   ): Promise<ServiceProviderReview[]> {
     const cleanId = providerId.trim();
-    if (!cleanId) return [];
+    if (!cleanId || cleanId.startsWith('osm-')) return [];
 
     const cached = reviewsByProviderCache.get(cleanId);
     if (isFresh(cached) && cached) {

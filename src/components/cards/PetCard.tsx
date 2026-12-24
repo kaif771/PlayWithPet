@@ -33,18 +33,19 @@ export function PetCard({
   const pastel = PastelCardSequence[paletteIdx % PastelCardSequence.length];
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`View profile for ${pet.name}`}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.card,
         { backgroundColor: pastel.bg },
         isFeatured && styles.featuredCard,
-        pressed && styles.pressed,
       ]}
     >
-      <View style={styles.topRow}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`View profile for ${pet.name}`}
+        style={({ pressed }) => [styles.topRow, pressed && styles.pressed]}
+      >
         <PetAvatar
           name={pet.name}
           type={pet.species}
@@ -96,7 +97,7 @@ export function PetCard({
             </View>
           </View>
         </View>
-      </View>
+      </Pressable>
 
       <View style={styles.footer}>
         {onEdit || onDelete ? (
@@ -137,7 +138,12 @@ export function PetCard({
             ) : null}
           </View>
         ) : (
-          <View style={styles.healthTag}>
+          <Pressable
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={`Health status for ${pet.name}`}
+            style={({ pressed }) => [styles.healthTag, pressed && styles.pressed]}
+          >
             <Ionicons
               name="shield-checkmark"
               size={14}
@@ -148,15 +154,20 @@ export function PetCard({
                 ? `${vaccineCount} saved vaccine${vaccineCount === 1 ? '' : 's'}`
                 : 'Digital health profile'}
             </Text>
-          </View>
+          </Pressable>
         )}
 
-        <View style={styles.actionRow}>
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${pet.name}`}
+          style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
+        >
           <Text style={styles.actionText}>View</Text>
           <Ionicons name="chevron-forward" size={14} color={Palette.white} />
-        </View>
+        </Pressable>
       </View>
-    </Pressable>
+    </View>
   );
 }
 

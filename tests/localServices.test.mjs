@@ -16,7 +16,11 @@ const {
   filterProviders,
   formatDistanceLabel,
   formatPhoneForDialer,
+  inferOsmCategory,
   normalizeCategoryId,
+  parseNominatimPlacesPayload,
+  parseOverpassPlacesPayload,
+  parsePhotonPlacesPayload,
   parseServiceProviderDocument,
   parseServiceReviewDocument,
   partitionNearbyProviders,
@@ -388,7 +392,140 @@ test('6. Call/Directions guards, Firestore permission errors, rules, and foregro
   // Verify Firestore rules isolate serviceProviders & keep private user data locked
   const rules = fs.readFileSync(path.join(process.cwd(), 'firestore.rules'), 'utf8');
   assert.match(rules, /match \/serviceProviders\/\{providerId\}/);
+  assert.match(rules, /allow get:/);
+  assert.match(rules, /allow list:\s*if isSignedIn\(\)\s+&& resource\.data\.isActive == true;/);
   assert.match(rules, /resource\.data\.isActive == true/);
   assert.match(rules, /!?\('isPublished' in resource\.data\)/);
   assert.match(rules, /allow create, update, delete: if false;/);
+});
+
+test('7. Global OpenStreetMap Overpass parser & category mapping', () => {
+  assert.equal(inferOsmCategory({ amenity: 'veterinary' }), 'veterinary-clinics');
+  assert.equal(
+    inferOsmCategory({ amenity: 'veterinary', emergency: 'yes' }),
+    'pet-emergency-services'
+  );
+  assert.equal(inferOsmCategory({ shop: 'pet_grooming' }), 'pet-grooming');
+  assert.equal(inferOsmCategory({ shop: 'pet' }), 'pet-shops');
+  assert.equal(inferOsmCategory({ amenity: 'animal_boarding' }), 'pet-boarding');
+
+  const parsed = parseOverpassPlacesPayload(
+    {
+      elements: [
+        {
+          type: 'node',
+          id: 1001,
+          lat: 19.2307,
+          lon: 72.8567,
+          tags: {
+            name: 'Borivali Vet Care',
+            amenity: 'veterinary',
+            'addr:street': 'SV Road',
+            'addr:suburb': 'Borivali West',
+            'addr:city': 'Mumbai',
+            phone: '+91 22 2890 1111',
+            opening_hours: 'Mo-Sa 09:00-21:00',
+          },
+        },
+        {
+          type: 'way',
+          id: 2002,
+          center: { lat: 51.5074, lon: -0.1278 },
+          tags: {
+            name: 'London Tails Groomers',
+            shop: 'pet_grooming',
+          },
+        },
+        {
+          type: 'node',
+          id: 3003,
+          lat: 35.6762,
+          lon: 139.6503,
+          tags: {
+            amenity: 'veterinary',
+          },
+        },
+      ],
+    },
+    'London'
+  );
+
+  // Unnamed entry (id 3003) is skipped
+  assert.equal(parsed.length, 2);
+
+  const vet = parsed[0];
+  assert.equal(vet.id, 'osm-node-1001');
+  assert.equal(vet.categoryId, 'veterinary-clinics');
+  assert.equal(vet.source, 'osm');
+  assert.equal(vet.verificationStatus, 'PENDING');
+  assert.equal(vet.bookingEnabled, false);
+  assert.equal(vet.reviewSummary, null);
+  assert.equal(vet.phone, '+91 22 2890 1111');
+  assert.equal(vet.location.address, 'SV Road, Borivali West, Mumbai');
+
+  const groomer = parsed[1];
+  assert.equal(groomer.id, 'osm-way-2002');
+  assert.equal(groomer.categoryId, 'pet-grooming');
+  assert.equal(groomer.phone, null);
+  assert.equal(groomer.openingHours, null);
+  assert.equal(groomer.location.areaLabel, 'London');
+  assert.equal(groomer.location.latitude, 51.5074);
+  assert.equal(groomer.location.longitude, -0.1278);
+
+  const photonParsed = parsePhotonPlacesPayload(
+    {
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            osm_type: 'N',
+            osm_id: 9001,
+            osm_key: 'amenity',
+            osm_value: 'veterinary',
+            name: 'Pets Clinic (Dr Darji)',
+            street: 'RSC Road Number 48',
+            locality: 'Gorai',
+            city: 'Mumbai',
+          },
+          geometry: { coordinates: [72.8225, 19.2288] },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            osm_type: 'N',
+            osm_id: 9002,
+            osm_key: 'shop',
+            osm_value: 'clothes',
+            name: 'Peter England',
+            city: 'Mumbai',
+          },
+          geometry: { coordinates: [72.8748, 19.2629] },
+        },
+      ],
+    },
+    'Borivali'
+  );
+  assert.equal(photonParsed.length, 1);
+  assert.equal(photonParsed[0].id, 'osm-node-9001');
+  assert.equal(photonParsed[0].categoryId, 'veterinary-clinics');
+
+  const nominatimParsed = parseNominatimPlacesPayload(
+    [
+      {
+        osm_type: 'node',
+        osm_id: 9501,
+        lat: '19.2768',
+        lon: '72.7906',
+        category: 'shop',
+        type: 'pet',
+        name: 'Salim Raj Pet Shop',
+        address: { road: 'Uttan Road', suburb: 'Borivali', city: 'Mumbai' },
+        extratags: { opening_hours: 'Mo-Su 10:00-21:00' },
+      },
+    ],
+    'Borivali'
+  );
+  assert.equal(nominatimParsed.length, 1);
+  assert.equal(nominatimParsed[0].categoryId, 'pet-shops');
+  assert.equal(nominatimParsed[0].openingHours, 'Mo-Su 10:00-21:00');
 });

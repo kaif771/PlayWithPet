@@ -116,6 +116,7 @@ export interface ServiceProvider {
   availableSlots: string[];
   reviewSummary: ServiceReviewSummary | null;
   distanceKm: number | null;
+  source?: 'firestore' | 'osm';
   createdAt: string | null;
   updatedAt: string | null;
 }

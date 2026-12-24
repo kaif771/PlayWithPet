@@ -800,3 +800,413 @@ export function formatDistanceLabel(distanceKm: number | null): string | null {
   }
   return `${distanceKm.toFixed(1)} km away`;
 }
+
+export function inferOsmCategory(
+  tags: Record<string, unknown>
+): ServiceCategoryId {
+  const amenity = asTrimmedString(tags.amenity)?.toLowerCase() ?? '';
+  const shop = asTrimmedString(tags.shop)?.toLowerCase() ?? '';
+  const emergency = asTrimmedString(tags.emergency)?.toLowerCase() ?? '';
+  const grooming = asTrimmedString(tags.grooming)?.toLowerCase() ?? '';
+
+  if (amenity === 'veterinary' && emergency === 'yes') {
+    return 'pet-emergency-services';
+  }
+  if (amenity === 'veterinary') {
+    return 'veterinary-clinics';
+  }
+  if (shop === 'pet_grooming' || grooming === 'yes') {
+    return 'pet-grooming';
+  }
+  if (amenity === 'animal_boarding' || amenity === 'kennel') {
+    return 'pet-boarding';
+  }
+  if (amenity === 'animal_training') {
+    return 'pet-training';
+  }
+  if (amenity === 'animal_shelter') {
+    return 'pet-sitting';
+  }
+  if (shop === 'pet') {
+    return 'pet-shops';
+  }
+  return 'veterinary-clinics';
+}
+
+function buildOsmAddress(tags: Record<string, unknown>): string | null {
+  const full = asTrimmedString(tags['addr:full']);
+  if (full) return full;
+
+  const streetPart = [
+    asTrimmedString(tags['addr:housenumber']),
+    asTrimmedString(tags['addr:street']),
+  ]
+    .filter((v): v is string => Boolean(v))
+    .join(' ');
+  const suburb =
+    asTrimmedString(tags['addr:suburb']) ??
+    asTrimmedString(tags['addr:neighbourhood']);
+  const city =
+    asTrimmedString(tags['addr:city']) ??
+    asTrimmedString(tags['addr:town']) ??
+    asTrimmedString(tags['addr:state']);
+
+  const parts = [streetPart, suburb, city].filter((v): v is string => Boolean(v));
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
+/**
+ * Parses OpenStreetMap Overpass API response elements into genuine, unverified
+ * ServiceProvider entries. Never invents phone numbers, ratings, or descriptions.
+ */
+export function parseOverpassPlacesPayload(
+  payload: unknown,
+  fallbackAreaLabel: string | null = null
+): ServiceProvider[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const elements = (payload as { elements?: unknown }).elements;
+  if (!Array.isArray(elements)) return [];
+
+  const providers: ServiceProvider[] = [];
+  const seenIds = new Set<string>();
+
+  for (const rawEl of elements) {
+    if (!rawEl || typeof rawEl !== 'object') continue;
+    const el = rawEl as Record<string, unknown>;
+    const elType = asTrimmedString(el.type) ?? 'node';
+    const elId = el.id !== undefined && el.id !== null ? String(el.id) : null;
+    const tags =
+      el.tags && typeof el.tags === 'object'
+        ? (el.tags as Record<string, unknown>)
+        : null;
+    if (!elId || !tags) continue;
+
+    const name =
+      asTrimmedString(tags.name) ??
+      asTrimmedString(tags['name:en']) ??
+      asTrimmedString(tags.brand);
+    if (!name) continue;
+
+    const center =
+      el.center && typeof el.center === 'object'
+        ? (el.center as Record<string, unknown>)
+        : null;
+    const lat = asFiniteNumber(el.lat ?? center?.lat);
+    const lon = asFiniteNumber(el.lon ?? center?.lon);
+    if (!isValidCoordValue(lat, 90) || !isValidCoordValue(lon, 180)) continue;
+
+    const id = `osm-${elType}-${elId}`;
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const categoryId = inferOsmCategory(tags);
+    const categoryDef = getServiceCategoryDefinition(categoryId);
+    const phone =
+      asTrimmedString(tags.phone) ??
+      asTrimmedString(tags['contact:phone']) ??
+      asTrimmedString(tags.mobile);
+    const website =
+      asTrimmedString(tags.website) ??
+      asTrimmedString(tags['contact:website']);
+    const email =
+      asTrimmedString(tags.email) ??
+      asTrimmedString(tags['contact:email']);
+    const openingHours = asTrimmedString(tags.opening_hours);
+    const address = buildOsmAddress(tags);
+    const city =
+      asTrimmedString(tags['addr:city']) ??
+      asTrimmedString(tags['addr:town']);
+    const areaLabel =
+      asTrimmedString(tags['addr:suburb']) ??
+      city ??
+      fallbackAreaLabel;
+
+    providers.push({
+      id,
+      name,
+      categoryId,
+      categoryLabel: categoryDef.label,
+      description:
+        asTrimmedString(tags.description) ??
+        `${categoryDef.label} listed on OpenStreetMap global directory.`,
+      profileImageUrl: null,
+      phone,
+      email,
+      website,
+      openingHours,
+      servicesOffered: [categoryDef.label],
+      location: {
+        address,
+        areaLabel,
+        city,
+        latitude: lat,
+        longitude: lon,
+        serviceRadiusKm: null,
+      },
+      featured: false,
+      isActive: true,
+      verificationStatus: 'PENDING',
+      bookingEnabled: false,
+      availableSlots: [],
+      reviewSummary: null,
+      distanceKm: null,
+      source: 'osm',
+      createdAt: null,
+      updatedAt: null,
+    });
+  }
+
+  return providers;
+}
+
+function isPetCarePlaceByTagsOrName(
+  tags: Record<string, unknown>,
+  name: string
+): boolean {
+  const amenity = asTrimmedString(tags.amenity)?.toLowerCase() ?? '';
+  const shop = asTrimmedString(tags.shop)?.toLowerCase() ?? '';
+  const healthcare = asTrimmedString(tags.healthcare)?.toLowerCase() ?? '';
+  if (
+    amenity === 'veterinary' ||
+    amenity === 'animal_boarding' ||
+    amenity === 'animal_shelter' ||
+    amenity === 'animal_training' ||
+    amenity === 'kennel' ||
+    shop === 'pet' ||
+    shop === 'pet_grooming' ||
+    healthcare === 'veterinary'
+  ) {
+    return true;
+  }
+
+  const lowerName = name.toLowerCase();
+  return (
+    lowerName.includes('veterinary') ||
+    lowerName.includes('vet clinic') ||
+    lowerName.includes('pet clinic') ||
+    lowerName.includes('animal hospital') ||
+    lowerName.includes('animal clinic') ||
+    lowerName.includes('pet shop') ||
+    lowerName.includes('pet store') ||
+    lowerName.includes('pet care') ||
+    lowerName.includes('pet grooming')
+  );
+}
+
+/**
+ * Parses OpenStreetMap Photon GeoJSON features into verified-format
+ * ServiceProvider entries while strictly filtering out non-pet places.
+ */
+export function parsePhotonPlacesPayload(
+  payload: unknown,
+  fallbackAreaLabel: string | null = null
+): ServiceProvider[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const features = (payload as { features?: unknown }).features;
+  if (!Array.isArray(features)) return [];
+
+  const providers: ServiceProvider[] = [];
+  const seenIds = new Set<string>();
+
+  for (const rawFeature of features) {
+    if (!rawFeature || typeof rawFeature !== 'object') continue;
+    const feature = rawFeature as Record<string, unknown>;
+    const props =
+      feature.properties && typeof feature.properties === 'object'
+        ? (feature.properties as Record<string, unknown>)
+        : null;
+    const geometry =
+      feature.geometry && typeof feature.geometry === 'object'
+        ? (feature.geometry as Record<string, unknown>)
+        : null;
+    if (!props || !geometry) continue;
+
+    const coordsArr = Array.isArray(geometry.coordinates)
+      ? geometry.coordinates
+      : null;
+    if (!coordsArr || coordsArr.length < 2) continue;
+    const lon = asFiniteNumber(coordsArr[0]);
+    const lat = asFiniteNumber(coordsArr[1]);
+    if (!isValidCoordValue(lat, 90) || !isValidCoordValue(lon, 180)) continue;
+
+    const name = asTrimmedString(props.name);
+    if (!name) continue;
+
+    const osmKey = asTrimmedString(props.osm_key)?.toLowerCase() ?? '';
+    const osmValue = asTrimmedString(props.osm_value)?.toLowerCase() ?? '';
+    const syntheticTags: Record<string, unknown> = {
+      ...(osmKey && osmValue ? { [osmKey]: osmValue } : {}),
+    };
+    if (!isPetCarePlaceByTagsOrName(syntheticTags, name)) continue;
+
+    const rawOsmType = asTrimmedString(props.osm_type)?.toUpperCase() ?? 'N';
+    const elType =
+      rawOsmType === 'W' ? 'way' : rawOsmType === 'R' ? 'relation' : 'node';
+    const elId =
+      props.osm_id !== undefined && props.osm_id !== null
+        ? String(props.osm_id)
+        : `${lat?.toFixed(4)}-${lon?.toFixed(4)}`;
+    const id = `osm-${elType}-${elId}`;
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const categoryId = inferOsmCategory(syntheticTags);
+    const categoryDef = getServiceCategoryDefinition(categoryId);
+    const addressParts = [
+      asTrimmedString(props.street),
+      asTrimmedString(props.locality) ?? asTrimmedString(props.district),
+      asTrimmedString(props.city),
+    ].filter((part): part is string => Boolean(part));
+
+    providers.push({
+      id,
+      name,
+      categoryId,
+      categoryLabel: categoryDef.label,
+      description: `${categoryDef.label} listed on OpenStreetMap directory.`,
+      profileImageUrl: null,
+      phone: null,
+      email: null,
+      website: null,
+      openingHours: null,
+      servicesOffered: [categoryDef.label],
+      location: {
+        address: addressParts.length > 0 ? addressParts.join(', ') : null,
+        areaLabel:
+          asTrimmedString(props.locality) ??
+          asTrimmedString(props.district) ??
+          asTrimmedString(props.city) ??
+          fallbackAreaLabel,
+        city: asTrimmedString(props.city),
+        latitude: lat,
+        longitude: lon,
+        serviceRadiusKm: null,
+      },
+      featured: false,
+      isActive: true,
+      verificationStatus: 'PENDING',
+      bookingEnabled: false,
+      availableSlots: [],
+      reviewSummary: null,
+      distanceKm: null,
+      source: 'osm',
+      createdAt: null,
+      updatedAt: null,
+    });
+  }
+
+  return providers;
+}
+
+/**
+ * Parses OpenStreetMap Nominatim bounded search results (`format=jsonv2&addressdetails=1&extratags=1`).
+ */
+export function parseNominatimPlacesPayload(
+  payload: unknown,
+  fallbackAreaLabel: string | null = null
+): ServiceProvider[] {
+  if (!Array.isArray(payload)) return [];
+
+  const providers: ServiceProvider[] = [];
+  const seenIds = new Set<string>();
+
+  for (const rawItem of payload) {
+    if (!rawItem || typeof rawItem !== 'object') continue;
+    const item = rawItem as Record<string, unknown>;
+    const lat = asFiniteNumber(
+      typeof item.lat === 'string' && item.lat.trim() ? Number(item.lat) : item.lat
+    );
+    const lon = asFiniteNumber(
+      typeof item.lon === 'string' && item.lon.trim() ? Number(item.lon) : item.lon
+    );
+    if (!isValidCoordValue(lat, 90) || !isValidCoordValue(lon, 180)) continue;
+
+    const name = asTrimmedString(item.name);
+    if (!name) continue;
+
+    const category = asTrimmedString(item.category)?.toLowerCase() ?? '';
+    const itemType = asTrimmedString(item.type)?.toLowerCase() ?? '';
+    const extratags =
+      item.extratags && typeof item.extratags === 'object'
+        ? (item.extratags as Record<string, unknown>)
+        : {};
+    const syntheticTags: Record<string, unknown> = {
+      ...extratags,
+      ...(category && itemType ? { [category]: itemType } : {}),
+    };
+    if (!isPetCarePlaceByTagsOrName(syntheticTags, name)) continue;
+
+    const elType = asTrimmedString(item.osm_type) ?? 'node';
+    const elId =
+      item.osm_id !== undefined && item.osm_id !== null
+        ? String(item.osm_id)
+        : String(item.place_id ?? `${lat?.toFixed(4)}-${lon?.toFixed(4)}`);
+    const id = `osm-${elType}-${elId}`;
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const addr =
+      item.address && typeof item.address === 'object'
+        ? (item.address as Record<string, unknown>)
+        : {};
+    const categoryId = inferOsmCategory(syntheticTags);
+    const categoryDef = getServiceCategoryDefinition(categoryId);
+    const city =
+      asTrimmedString(addr.city) ??
+      asTrimmedString(addr.town) ??
+      asTrimmedString(addr.state_district);
+    const areaLabel =
+      asTrimmedString(addr.suburb) ??
+      asTrimmedString(addr.neighbourhood) ??
+      city ??
+      fallbackAreaLabel;
+    const addressParts = [
+      asTrimmedString(addr.road),
+      asTrimmedString(addr.suburb) ?? asTrimmedString(addr.neighbourhood),
+      city,
+    ].filter((part): part is string => Boolean(part));
+
+    providers.push({
+      id,
+      name,
+      categoryId,
+      categoryLabel: categoryDef.label,
+      description: `${categoryDef.label} listed on OpenStreetMap directory.`,
+      profileImageUrl: null,
+      phone:
+        asTrimmedString(extratags.phone) ??
+        asTrimmedString(extratags['contact:phone']) ??
+        null,
+      email:
+        asTrimmedString(extratags.email) ??
+        asTrimmedString(extratags['contact:email']) ??
+        null,
+      website:
+        asTrimmedString(extratags.website) ??
+        asTrimmedString(extratags['contact:website']) ??
+        null,
+      openingHours: asTrimmedString(extratags.opening_hours),
+      servicesOffered: [categoryDef.label],
+      location: {
+        address: addressParts.length > 0 ? addressParts.join(', ') : null,
+        areaLabel,
+        city,
+        latitude: lat,
+        longitude: lon,
+        serviceRadiusKm: null,
+      },
+      featured: false,
+      isActive: true,
+      verificationStatus: 'PENDING',
+      bookingEnabled: false,
+      availableSlots: [],
+      reviewSummary: null,
+      distanceKm: null,
+      source: 'osm',
+      createdAt: null,
+      updatedAt: null,
+    });
+  }
+
+  return providers;
+}
