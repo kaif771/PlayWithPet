@@ -53,7 +53,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time;
 
-      allow delete: if false;
+      allow delete: if isOwner(uid);
 
       // Private Pet Profiles: users/{uid}/pets/{petId}
       match /pets/{petId} {
@@ -327,7 +327,7 @@ service cloud.firestore {
         && resource.data.status in ['PENDING', 'CONFIRMED']
         && request.resource.data.status == 'CANCELLED';
 
-      allow delete: if false;
+      allow delete: if isOwner(resource.data.ownerUid);
     }
 
     // =========================================================================
@@ -379,7 +379,7 @@ service cloud.firestore {
                 || resource.data.followerCount - request.resource.data.followerCount == 1))
         );
 
-      allow delete: if false;
+      allow delete: if isOwner(uid);
     }
 
     // 2. Community Posts (text-only; owner manages content, ±1 engagement counters)
@@ -641,7 +641,8 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time;
 
-      allow delete: if false;
+      allow delete: if isSignedIn()
+        && request.auth.uid in resource.data.participantUids;
 
       match /messages/{messageId} {
         allow read: if isSignedIn()
@@ -658,7 +659,9 @@ service cloud.firestore {
           && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids
           && request.resource.data.createdAt == request.time;
 
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isOwner(resource.data.senderUid)
+          || (isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids);
       }
     }
 
@@ -814,7 +817,7 @@ service cloud.firestore {
             ))
         );
 
-      allow delete: if false;
+      allow delete: if isOwner(resource.data.applicantUid);
     }
 
     // 3. Lost & Found Pet Reports (approximate locations only; owner controls active/reunited/closed)
@@ -882,7 +885,8 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isOwner(resource.data.requesterUid);
     }
 
     // 6. Adoption & Lost/Found Notifications (recipient reads/marks read; actor creates)

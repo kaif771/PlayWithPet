@@ -28,6 +28,7 @@ const runTests = spawnSync(
     'tests/bookingsAndUpdates.test.mjs',
     'tests/community.test.mjs',
     'tests/adoptionLostFound.test.mjs',
+    'tests/accountDeletion.test.mjs',
   ],
   { cwd: rootDir, stdio: 'inherit' }
 );

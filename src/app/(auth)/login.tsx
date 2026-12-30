@@ -175,6 +175,28 @@ export default function LoginScreen() {
             <Text style={styles.footerLink}>How account setup works</Text>
           </Pressable>
         </View>
+
+        <View style={styles.footerRow}>
+          <Pressable onPress={() => router.push('/legal')} hitSlop={8}>
+            <Text style={styles.footerLink}>Privacy Policy</Text>
+          </Pressable>
+          <Text style={styles.footerText}> • </Text>
+          <Pressable
+            onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })}
+            hitSlop={8}
+          >
+            <Text style={styles.footerLink}>Terms</Text>
+          </Pressable>
+          <Text style={styles.footerText}> • </Text>
+          <Pressable
+            onPress={() =>
+              router.push({ pathname: '/legal', params: { doc: 'deletion' } })
+            }
+            hitSlop={8}
+          >
+            <Text style={styles.footerLink}>Delete Data</Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

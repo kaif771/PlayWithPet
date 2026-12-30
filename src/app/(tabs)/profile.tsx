@@ -18,6 +18,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { UserAvatar } from '@/components/common/UserAvatar';
+import { LEGAL_CONFIG } from '@/config/legal';
 import { Palette, Pastels } from '@/constants/colors';
 import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
@@ -172,7 +173,14 @@ export default function ProfileScreen() {
   const handleHelpPress = () => {
     Alert.alert(
       'Help & Support',
-      'PlayWithPet stores your pet profiles and user-entered health records locally using SQLite. Reminder notifications depend on device permissions and OS battery settings and are never a substitute for veterinary guidance.'
+      `PlayWithPet stores your pet profiles and user-entered health records locally using SQLite. Reminder notifications depend on device permissions and OS battery settings and are never a substitute for veterinary guidance.\n\nSupport: ${LEGAL_CONFIG.supportEmail}`,
+      [
+        { text: 'Close', style: 'cancel' },
+        {
+          text: 'Privacy & Legal',
+          onPress: () => router.push('/legal'),
+        },
+      ]
     );
   };
 
@@ -373,23 +381,61 @@ export default function ProfileScreen() {
               <Ionicons name="cloud-download-outline" size={19} color={Palette.primaryDark} />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Check for App Updates</Text>
+              <Text style={styles.menuTitle}>About & App Updates</Text>
               <Text style={styles.menuSubtitle}>
                 {checkingUpdate
-                  ? 'Checking GitHub Releases...'
-                  : `Installed v${installedVersion} • GitHub Releases APK`}
+                  ? 'Checking latest release...'
+                  : `Installed v${installedVersion} • View release notes`}
               </Text>
             </View>
             {checkingUpdate ? (
               <ActivityIndicator size="small" color={Palette.primary} />
             ) : (
-              <Badge label="Update" tone="primary" />
+              <Badge label="Check" tone="primary" />
             )}
+          </Pressable>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            onPress={() => router.push('/legal')}
+            style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+          >
+            <View style={[styles.menuIcon, { backgroundColor: Pastels.mintGreen }]}>
+              <Ionicons name="shield-checkmark-outline" size={19} color={Palette.success} />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Privacy Policy, Terms & Rules</Text>
+              <Text style={styles.menuSubtitle}>
+                Data usage, safety policy & retention notice
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+          </Pressable>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            onPress={() => router.push('/account-deletion')}
+            style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+          >
+            <View style={[styles.menuIcon, { backgroundColor: Palette.dangerSoft }]}>
+              <Ionicons name="trash-outline" size={19} color={Palette.danger} />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={[styles.menuTitle, { color: Palette.danger }]}>
+                Delete Account
+              </Text>
+              <Text style={styles.menuSubtitle}>
+                Permanently erase Firebase Auth & cloud data
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
           </Pressable>
         </View>
 
         <AppButton
-          title={checkingUpdate ? 'Checking Updates...' : 'Update From GitHub Release'}
+          title={checkingUpdate ? 'Checking Updates...' : 'Check Latest Release'}
           variant="pastel"
           pastelColor={Pastels.peach}
           iconName="cloud-download-outline"

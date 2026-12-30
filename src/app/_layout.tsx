@@ -27,7 +27,8 @@ function AuthNavigationGuard({ children }: { children: React.ReactNode }) {
     rootSegment === 'bookings' ||
     rootSegment === 'community' ||
     rootSegment === 'adoption' ||
-    rootSegment === 'lost-found';
+    rootSegment === 'lost-found' ||
+    rootSegment === 'account-deletion';
   const isAuthRoute = rootSegment === '(auth)';
 
   useEffect(() => {
@@ -100,6 +101,14 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen
               name="cloud-backup"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="account-deletion"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="legal"
               options={{ animation: 'slide_from_right' }}
             />
             <Stack.Screen

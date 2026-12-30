@@ -17,6 +17,11 @@ import * as medicationRepo from '@/database/repositories/medicationRepository';
 import * as petRepo from '@/database/repositories/petRepository';
 import * as vaccinationRepo from '@/database/repositories/vaccinationRepository';
 import {
+  AccountDeletionResult,
+  AccountDeletionStage,
+  deleteUserAccountCompletely,
+} from '@/services/accountDeletionService';
+import {
   configureGoogleSignIn,
   signInWithGoogle,
   signOutUser,
@@ -131,6 +136,10 @@ interface AppContextValue {
   clearAuthError: () => void;
   signInWithGoogleAccount: () => Promise<'success' | 'cancelled' | 'error'>;
   signOutAccount: () => Promise<void>;
+  deleteUserAccount: (options?: {
+    eraseLocalSqlite?: boolean;
+    onProgress?: (stage: AccountDeletionStage) => void;
+  }) => Promise<AccountDeletionResult>;
   addPet: (input: CreatePetInput) => Promise<Pet>;
   updatePet: (petId: string, updates: UpdatePetInput) => Promise<Pet>;
   deletePet: (petId: string) => Promise<void>;
@@ -529,6 +538,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAuthSubmitting(false);
     }
   }, []);
+
+  const deleteUserAccount = useCallback(
+    async (options?: {
+      eraseLocalSqlite?: boolean;
+      onProgress?: (stage: AccountDeletionStage) => void;
+    }): Promise<AccountDeletionResult> => {
+      if (!firebaseUser?.uid) {
+        throw new Error('No active user account is signed in.');
+      }
+      setAuthSubmitting(true);
+      setAuthError(null);
+      try {
+        const result = await deleteUserAccountCompletely({
+          uid: firebaseUser.uid,
+          eraseLocalSqlite: options?.eraseLocalSqlite ?? true,
+          onProgress: options?.onProgress,
+        });
+        setFirebaseUser(null);
+        setUser(null);
+        setCloudSyncSummary(null);
+        setMigrationProgress(null);
+        setLastMigrationResult(null);
+        if (options?.eraseLocalSqlite ?? true) {
+          await loadDatabaseState().catch(() => undefined);
+        }
+        return result;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Unable to delete account right now. Please try again.';
+        setAuthError(msg);
+        throw err;
+      } finally {
+        setAuthSubmitting(false);
+      }
+    },
+    [firebaseUser?.uid, loadDatabaseState]
+  );
 
   const addPet = useCallback(
     async (input: CreatePetInput): Promise<Pet> => {
@@ -931,7 +979,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const createPost = useCallback(
     (input: CreatePostInput) => {
-      const authorName = user?.fullName || 'Alex Morgan';
+      const authorName = user?.fullName || 'Pet Parent';
       const newPost: CommunityPost = {
         id: `post-${Date.now()}`,
         authorName,
@@ -957,7 +1005,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (postId: string, text: string) => {
       const trimmed = text.trim();
       if (!trimmed) return;
-      const author = user?.fullName || 'Alex Morgan';
+      const author = user?.fullName || 'Pet Parent';
       setPosts((prev) =>
         prev.map((post) => {
           if (post.id !== postId) return post;
@@ -1099,6 +1147,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearAuthError,
       signInWithGoogleAccount,
       signOutAccount,
+      deleteUserAccount,
       addPet,
       updatePet,
       deletePet,
@@ -1156,6 +1205,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearAuthError,
       signInWithGoogleAccount,
       signOutAccount,
+      deleteUserAccount,
       addPet,
       updatePet,
       deletePet,
