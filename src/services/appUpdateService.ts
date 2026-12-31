@@ -17,7 +17,7 @@ export function getInstalledAppVersion(): string {
   return (
     Application.nativeApplicationVersion ||
     Constants.expoConfig?.version ||
-    '1.1.0'
+    '1.3.0'
   );
 }
 
@@ -36,26 +36,26 @@ export async function checkForLatestGitHubUpdate(): Promise<UpdateCheckResult> {
     });
   } catch {
     throw new Error(
-      'Unable to reach GitHub Releases. Check your internet connection and try again.'
+      'Unable to reach release service. Check your internet connection and try again.'
     );
   }
 
   if (response.status === 404) {
-    throw new Error('No published GitHub releases were found for this repository.');
+    throw new Error('No published releases were found for this repository.');
   }
   if (response.status === 403 || response.status === 429) {
     throw new Error(
-      'GitHub API rate limit reached. Please wait a few minutes and try again.'
+      'Release check rate limit reached. Please wait a few minutes and try again.'
     );
   }
   if (!response.ok) {
-    throw new Error(`GitHub Releases returned HTTP ${response.status}.`);
+    throw new Error(`Release service returned HTTP ${response.status}.`);
   }
 
   const payload = (await response.json()) as unknown;
   const parsed = parseGitHubReleasePayload(payload, { allowPrereleases });
   if (!parsed) {
-    throw new Error('Latest GitHub release metadata is incomplete or unpublished.');
+    throw new Error('Latest release metadata is incomplete or unpublished.');
   }
 
   return evaluateUpdateAvailability(currentVersion, parsed);
@@ -67,9 +67,22 @@ export async function downloadAndInstallAndroidApk(options: {
   releasePageUrl: string;
   onProgress?: (fraction: number) => void;
 }): Promise<void> {
-  if (Platform.OS !== 'android') {
-    if (options.releasePageUrl) {
-      await Linking.openURL(options.releasePageUrl);
+  // Google Play compliance: never sideload APKs when distributed via Google Play.
+  if (
+    Platform.OS !== 'android' ||
+    APP_UPDATE_CONFIG.distributionChannel === 'play_store'
+  ) {
+    const targetUrl =
+      APP_UPDATE_CONFIG.distributionChannel === 'play_store'
+        ? APP_UPDATE_CONFIG.playStoreUrl
+        : options.releasePageUrl;
+    if (targetUrl) {
+      await Linking.openURL(targetUrl).catch(() => {
+        if (options.releasePageUrl) {
+          return Linking.openURL(options.releasePageUrl);
+        }
+        return undefined;
+      });
     }
     return;
   }
@@ -105,7 +118,6 @@ export async function downloadAndInstallAndroidApk(options: {
   }
 
   try {
-    // FLAG_GRANT_READ_URI_PERMISSION (1) | FLAG_ACTIVITY_NEW_TASK (0x10000000)
     await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
       data: downloadedFile.contentUri,
       flags: 1 | 0x10000000,
@@ -113,19 +125,12 @@ export async function downloadAndInstallAndroidApk(options: {
     });
   } catch {
     throw new Error(
-      'Unable to open the Android package installer. Allow "Install unknown apps" for PlayWithPet in Android Settings or download from the GitHub Releases page.'
+      'Unable to open the Android package installer. Open the release page in your browser instead.'
     );
   }
 }
 
 export async function openUnknownAppInstallSettings(): Promise<void> {
   if (Platform.OS !== 'android') return;
-  try {
-    await IntentLauncher.startActivityAsync(
-      'android.settings.MANAGE_UNKNOWN_APP_SOURCES',
-      { data: `package:${APP_UPDATE_CONFIG.androidPackageId}` }
-    );
-  } catch {
-    await Linking.openSettings();
-  }
+  await Linking.openSettings();
 }

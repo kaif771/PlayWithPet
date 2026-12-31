@@ -157,19 +157,7 @@ export default function HomeDashboardScreen() {
   };
 
   const handleNotificationsPress = () => {
-    Alert.alert(
-      'Upcoming Care Activities',
-      pendingReminderCount > 0
-        ? `You have ${pendingReminderCount} upcoming care reminder${
-            pendingReminderCount === 1 ? '' : 's'
-          } across your saved pets.`
-        : 'All upcoming vaccinations, medications, and vet appointments are clear!',
-      [
-        { text: 'Close', style: 'cancel' },
-        { text: 'Community Alerts', onPress: () => router.push('/community/notifications') },
-        { text: 'Adoption Alerts', onPress: () => router.push('/adoption/notifications') },
-      ]
-    );
+    router.push('/notifications');
   };
 
   const handleOpenReminderSource = (reminder: Reminder) => {

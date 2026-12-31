@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — PlayWithPet</title>
+  <style>
+    :root { --bg: #F8F3EA; --card: #FFFFFF; --orange: #E99000; --text: #171717; --muted: #5C5954; --border: #ECE4D8; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 32px 20px 64px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 28px; }
+    a { color: #B46900; }
+    h1 { margin-top: 0; }
+    h2 { margin-top: 26px; font-size: 19px; }
+    .meta { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p><a href="./index.html">&larr; PlayWithPet Legal Center</a></p>
+    <article class="card">
+      <h1>Privacy Policy for PlayWithPet</h1>
+      <p class="meta">Developer: <strong>Kaif x Ahamed Studios</strong> • Package ID: <strong>com.playwithpet.app</strong> • Website: <a href="https://kaif-dev-agency.vercel.app/">kaif-dev-agency.vercel.app</a> • Effective Date: December 31, 2026 • Contact: <a href="mailto:support@playwithpet.app">support@playwithpet.app</a></p>
+
+      <p>PlayWithPet provides pet care record management, reminder scheduling, local pet service discovery, community discussions, adoption workflows, and lost/found pet alerts. This Privacy Policy describes what data PlayWithPet collects, how it is stored and shared, and how you can delete your account.</p>
+
+      <h2>1. Data Collected via Firebase Authentication</h2>
+      <p>PlayWithPet uses Google Sign-In powered by Firebase Authentication. When you sign in, Firebase receives and stores your Firebase User ID (UID), Google display name, email address, and Google profile photo URL (if available). Your sign-in session is persisted on your device using AsyncStorage so you remain signed in across app restarts.</p>
+
+      <h2>2. Pet Profiles, Health Records & Local Media (SQLite + Cloud Firestore)</h2>
+      <ul>
+        <li><strong>On-device storage:</strong> Pet profiles, health records, vaccinations, medications, appointments, and attached pet/document photos are stored locally on your device using SQLite and private app storage.</li>
+        <li><strong>No Firebase Storage uploads:</strong> Local photos and medical document files are <strong>not</strong> uploaded to Firebase Storage or third-party cloud storage.</li>
+        <li><strong>Optional Cloud Backup:</strong> When you tap Cloud Backup &amp; Sync, PlayWithPet backs up text pet and health record metadata to Cloud Firestore under your private <code>users/{uid}</code> namespace. Your health records are protected by Firestore Security Rules and are never shared publicly or automatically with service providers.</li>
+      </ul>
+
+      <h2>3. Location Access & Global Pet Services Discovery</h2>
+      <p>PlayWithPet requests Android foreground location permission (<code>ACCESS_COARSE_LOCATION</code> and <code>ACCESS_FINE_LOCATION</code>) only when you explicitly tap <strong>Use Location</strong> or <strong>Use GPS</strong>. PlayWithPet never tracks location in the background. Coordinates or manually entered city/area names are sent to public OpenStreetMap directory endpoints (Nominatim, Photon, and Overpass API) to look up nearby veterinary clinics, groomers, and pet shops, and to compute distance locally.</p>
+
+      <h2>4. Community, Messaging, Bookings, Adoption & Lost/Found</h2>
+      <ul>
+        <li><strong>Public user-generated content:</strong> Community posts, comments, public community profile info (display name, username, bio, and pets only if you opt in), adoption listings, and lost/found pet reports are stored in Cloud Firestore and visible to other signed-in users. Email addresses and home street addresses are excluded from public community profiles.</li>
+        <li><strong>Private workflows:</strong> 1:1 direct messages are readable only by the two conversation participants. Adoption applications are readable only by the applicant and listing owner. Service booking requests are readable only by the booking owner.</li>
+        <li><strong>Moderation &amp; blocking:</strong> Safety reports (<code>contentReports</code>, <code>listingReports</code>) are write-only for reporters and never publicly readable. Blocked user IDs hide content from those accounts.</li>
+      </ul>
+
+      <h2>5. Notifications</h2>
+      <p>Vaccination, medication, appointment, and booking reminders are scheduled locally on your device using Expo Notifications.</p>
+
+      <h2>6. Data Sharing & Advertising</h2>
+      <p>PlayWithPet does not sell your personal information and does not include third-party advertising SDKs.</p>
+
+      <h2>7. Data Retention & Account Deletion</h2>
+      <p>Your data remains active while you keep an account. You can permanently delete your account inside the app under <strong>Profile &rarr; Delete Account</strong> or by visiting our <a href="./account-deletion.html">Account Deletion page</a>. Deleting your account removes your Firebase Authentication record, private profile, cloud-backed pet records, community content, bookings, applications, and direct messages. Anonymized abuse/safety reports submitted against harmful content may be retained solely for platform integrity and animal-welfare compliance.</p>
+
+      <h2>8. Contact Us</h2>
+      <p>PlayWithPet is developed and maintained by <strong>Kaif x Ahamed Studios</strong> (<a href="https://kaif-dev-agency.vercel.app/">https://kaif-dev-agency.vercel.app/</a>). For privacy questions or support, email <a href="mailto:support@playwithpet.app">support@playwithpet.app</a>.</p>
+    </article>
+  </main>
+</body>
+</html>

@@ -14,11 +14,15 @@
     }
   },
   "include": [
+    "src/config/legal.ts",
+    "src/services/accountDeletionCore.ts",
     "src/services/adoptionCore.ts",
     "src/services/appUpdateCore.ts",
     "src/services/communityCore.ts",
     "src/services/migrationCore.ts",
+    "src/services/reminderCore.ts",
     "src/services/serviceDiscoveryCore.ts",
+    "src/utils/dateUtils.ts",
     "src/utils/mediaMetadata.ts",
     "src/types/**/*.ts"
   ]

@@ -126,14 +126,14 @@ export default function CloudBackupScreen() {
     if (!userConfirmed) {
       Alert.alert(
         'Confirmation Required',
-        'Please check the confirmation box acknowledging that structured records will be backed up while photos and SQLite data stay on your device.'
+        'Please check the confirmation box acknowledging that your pet records will be backed up while photos and device data stay on your device.'
       );
       return;
     }
 
     Alert.alert(
       'Start Cloud Backup?',
-      `PlayWithPet will create a local JSON backup first and sync ${preview?.totalRecords ?? 0} record(s) under ${user?.email || firebaseUser.uid}. Your SQLite database and local photos will NOT be deleted.`,
+      `PlayWithPet will create a local safety snapshot first and back up ${preview?.totalRecords ?? 0} record(s) for ${user?.email || 'your account'}. Your device records and local photos will NOT be deleted.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -145,7 +145,7 @@ export default function CloudBackupScreen() {
               if (result.failedCount === 0 && result.conflictCount === 0) {
                 Alert.alert(
                   'Cloud Backup Complete',
-                  `Synced: ${result.succeededCount}\nSkipped (already synced): ${result.skippedCount}\nLocal SQLite records remain safe on your device.`
+                  `Synced: ${result.succeededCount}\nSkipped (already backed up): ${result.skippedCount}\nAll records remain safe on your device.`
                 );
               }
             } catch {
@@ -180,7 +180,7 @@ export default function CloudBackupScreen() {
         : 'Keep Existing Cloud Copy';
     Alert.alert(
       'Resolve Cloud Conflict?',
-      `${actionLabel} for "${label}"? Your local SQLite database remains preserved either way.`,
+      `${actionLabel} for "${label}"? Your local device records remain preserved either way.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -222,7 +222,7 @@ export default function CloudBackupScreen() {
           <View style={styles.headerTextCol}>
             <Text style={styles.screenTitle}>Cloud Backup & Sync</Text>
             <Text style={styles.screenSubtitle}>
-              Safe SQLite-to-Firestore backup (Spark free plan)
+              Encrypted backup for your pet &amp; health records
             </Text>
           </View>
         </View>
@@ -242,11 +242,6 @@ export default function CloudBackupScreen() {
               <Text style={styles.captionText}>
                 {user?.email || 'Not signed in'}
               </Text>
-              {firebaseUser?.uid ? (
-                <Text style={styles.uidText}>
-                  Owner UID: {firebaseUser.uid.slice(0, 14)}...
-                </Text>
-              ) : null}
             </View>
             <Badge label={statusBadge.label} tone={statusBadge.tone} />
           </View>
@@ -287,7 +282,7 @@ export default function CloudBackupScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>What Will Be Backed Up</Text>
           <Text style={styles.bodyText}>
-            Structured pet profiles, health records, vaccinations, medications, and vet appointments are backed up privately under your Firebase user account (`users/&#123;uid&#125;/pets/...`).
+            Your pet profiles, health records, vaccinations, medications, and vet appointments are backed up privately to your PlayWithPet account.
           </Text>
 
           <View style={styles.safetyBox}>
@@ -299,20 +294,20 @@ export default function CloudBackupScreen() {
             <View style={styles.safetyTextCol}>
               <Text style={styles.safetyTitle}>Local Files & Data Stay Safe</Text>
               <Text style={styles.safetyBody}>
-                • Local pet photos and health document files stay on your device (only local file metadata is recorded).{'\n'}
-                • A local JSON backup of SQLite is created before syncing.{'\n'}
-                • Original SQLite records and scheduled notifications are never deleted or overwritten.
+                • Pet photos and health documents stay privately on your device.{'\n'}
+                • A local safety snapshot is created before syncing.{'\n'}
+                • Existing device records and scheduled reminders are never deleted.
               </Text>
             </View>
           </View>
 
           <View style={styles.toggleRow}>
             <View style={styles.toggleTextCol}>
-              <Text style={styles.bodyMedium}>Include Demo Pet (Bruno)</Text>
+              <Text style={styles.bodyMedium}>Include Sample Pet (Bruno)</Text>
               <Text style={styles.captionText}>
                 {preview?.demoPetCount
-                  ? `${preview.demoPetCount} demo pet detected in SQLite`
-                  : 'No demo pet currently stored'}
+                  ? `${preview.demoPetCount} sample pet stored on device`
+                  : 'No sample pet currently stored'}
               </Text>
             </View>
             <Switch
@@ -327,7 +322,7 @@ export default function CloudBackupScreen() {
           {loadingPreview ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color={Palette.primary} />
-              <Text style={styles.captionText}>Inspecting local SQLite records...</Text>
+              <Text style={styles.captionText}>Inspecting saved pet records...</Text>
             </View>
           ) : preview ? (
             <View style={styles.countsGrid}>
@@ -381,7 +376,7 @@ export default function CloudBackupScreen() {
               ) : null}
             </View>
             <Text style={styles.checkboxLabel}>
-              I confirm backing up my SQLite pet & health records to my signed-in Firebase account. Local photos and SQLite data stay untouched on this device.
+              I confirm backing up my pet &amp; health records to my signed-in account. Local photos and device records stay untouched on this phone.
             </Text>
           </Pressable>
 

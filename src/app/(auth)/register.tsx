@@ -51,7 +51,7 @@ export default function RegisterScreen() {
           <View style={styles.headerText}>
             <Text style={styles.title}>Get Started with Google</Text>
             <Text style={styles.subtitle}>
-              One-tap sign up and sign in via Firebase Authentication
+              Quick, password-free sign in with Google
             </Text>
           </View>
         </View>
@@ -79,7 +79,7 @@ export default function RegisterScreen() {
             No Separate Password Required
           </Text>
           <Text style={styles.cardDesc}>
-            PlayWithPet uses Google Authentication through Firebase. Signing in with your Google account automatically creates your PlayWithPet user profile on first sign-in or signs you back into your existing account.
+            PlayWithPet uses your Google account so there is no extra password to manage. Signing in automatically creates your PlayWithPet profile on your first visit or restores your account.
           </Text>
 
           <View style={styles.pointsList}>
@@ -90,7 +90,7 @@ export default function RegisterScreen() {
                 color={Palette.success}
               />
               <Text style={styles.pointText}>
-                Creates or updates your profile using your verified Google UID
+                Automatically sets up your pet-parent profile
               </Text>
             </View>
             <View style={styles.pointRow}>
@@ -110,7 +110,7 @@ export default function RegisterScreen() {
                 color={Palette.success}
               />
               <Text style={styles.pointText}>
-                Keeps all existing local SQLite pet records intact
+                Keeps all your existing pet records safe on your device
               </Text>
             </View>
           </View>

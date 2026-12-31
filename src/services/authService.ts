@@ -6,8 +6,11 @@ import {
   statusCodes,
 } from '@react-native-google-signin/google-signin';
 import {
+  deleteUser,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   signInWithCredential,
   signInWithPopup,
   signOut,
@@ -235,6 +238,116 @@ export async function signOutUser(): Promise<void> {
 
 export function getCurrentUser(): User | null {
   return getFirebaseAuth()?.currentUser ?? null;
+}
+
+export type ReauthOutcome =
+  | { status: 'success'; user: User }
+  | { status: 'cancelled' }
+  | { status: 'error'; message: string };
+
+/**
+ * Prompts the user to re-verify their Google identity before sensitive actions
+ * such as permanent account deletion.
+ */
+export async function reauthenticateCurrentUserWithGoogle(): Promise<ReauthOutcome> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser ?? null;
+  if (!auth || !user) {
+    return {
+      status: 'error',
+      message: 'No active signed-in session was found.',
+    };
+  }
+
+  if (Platform.OS === 'web') {
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const credential = await reauthenticateWithPopup(user, provider);
+      return { status: 'success', user: credential.user };
+    } catch (error) {
+      const mapped = mapSignInErrorToMessage(error);
+      if (mapped.cancelled) {
+        return { status: 'cancelled' };
+      }
+      return { status: 'error', message: mapped.message };
+    }
+  }
+
+  if (!GOOGLE_WEB_CLIENT_ID) {
+    return {
+      status: 'error',
+      message:
+        'Missing EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env for Google reauthentication.',
+    };
+  }
+
+  try {
+    configureGoogleSignIn();
+    if (Platform.OS === 'android') {
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    }
+    const response = await GoogleSignin.signIn();
+    if (isCancelledResponse(response)) {
+      return { status: 'cancelled' };
+    }
+    if (!isSuccessResponse(response) || !response.data.idToken) {
+      return {
+        status: 'error',
+        message: 'Google verification did not return a valid ID token.',
+      };
+    }
+
+    const credential = GoogleAuthProvider.credential(response.data.idToken);
+    const result = await reauthenticateWithCredential(user, credential);
+    return { status: 'success', user: result.user };
+  } catch (error) {
+    const mapped = mapSignInErrorToMessage(error);
+    if (mapped.cancelled) {
+      return { status: 'cancelled' };
+    }
+    return { status: 'error', message: mapped.message };
+  }
+}
+
+/**
+ * Deletes the currently signed-in Firebase Authentication user, reauthenticating
+ * once via Google if Firebase requires a recent login.
+ */
+export async function deleteFirebaseAuthUser(user: User): Promise<void> {
+  try {
+    await deleteUser(user);
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+
+    if (code === 'auth/requires-recent-login') {
+      const reauth = await reauthenticateCurrentUserWithGoogle();
+      if (reauth.status === 'cancelled') {
+        throw new Error(
+          'Reauthentication was cancelled. Please verify your Google account to finish deleting your account.'
+        );
+      }
+      if (reauth.status === 'error') {
+        throw new Error(reauth.message);
+      }
+      await deleteUser(reauth.user);
+      return;
+    }
+
+    throw error;
+  }
+
+  if (Platform.OS !== 'web' && googleConfigured) {
+    try {
+      await GoogleSignin.revokeAccess().catch(() => undefined);
+      await GoogleSignin.signOut();
+    } catch {
+      // Non-fatal after Firebase Authentication deletion succeeds
+    }
+  }
 }
 
 export function subscribeToAuthChanges(

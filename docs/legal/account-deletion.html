@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account & Data Deletion — PlayWithPet</title>
+  <style>
+    :root { --bg: #F8F3EA; --card: #FFFFFF; --orange: #E99000; --danger: #C62828; --text: #171717; --muted: #5C5954; --border: #ECE4D8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 32px 20px 64px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 28px; margin-bottom: 18px; }
+    a { color: #B46900; }
+    h1 { margin-top: 0; }
+    h2 { margin-top: 22px; font-size: 19px; }
+    label { display: block; font-weight: 700; margin: 14px 0 6px; font-size: 14px; }
+    input, textarea { width: 100%; padding: 12px 14px; border: 1px solid #DFD5C5; border-radius: 12px; font-size: 15px; font-family: inherit; }
+    button { margin-top: 16px; background: var(--danger); color: #FFF; border: 0; padding: 13px 20px; border-radius: 999px; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .notice { background: #FFE0CA; border-radius: 14px; padding: 14px 16px; font-size: 14px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p><a href="./index.html">&larr; PlayWithPet Legal Center</a></p>
+    <article class="card">
+      <h1>PlayWithPet Account &amp; Data Deletion</h1>
+      <p>PlayWithPet (<strong>com.playwithpet.app</strong>), developed by <strong>Kaif x Ahamed Studios</strong> (<a href="https://kaif-dev-agency.vercel.app/">kaif-dev-agency.vercel.app</a>), lets you permanently delete your account and associated cloud data either immediately inside the Android app or by submitting a request below if you have already uninstalled the app.</p>
+
+      <h2>Option 1: Instant Deletion Inside the App (Recommended)</h2>
+      <ol>
+        <li>Open <strong>PlayWithPet</strong> on your phone and tap the <strong>Profile</strong> tab.</li>
+        <li>Tap <strong>Delete Account</strong>.</li>
+        <li>Choose whether to also erase local SQLite pet records on your device.</li>
+        <li>Type <code>DELETE</code> and confirm with your Google account when prompted.</li>
+      </ol>
+
+      <h2>What Data Is Deleted</h2>
+      <ul>
+        <li>Firebase Authentication account and root user profile (<code>users/{uid}</code>)</li>
+        <li>Cloud-backed pet profiles, health records, vaccinations, medications, and appointments</li>
+        <li>Public community profile, posts, comments, likes, follows, groups, blocks, and notifications</li>
+        <li>1:1 messaging conversations/messages, service bookings, provider reviews, adoption listings, adoption applications, and lost/found pet reports</li>
+      </ul>
+
+      <h2>What Data May Be Retained</h2>
+      <p>Safety/moderation reports you submitted (<code>contentReports</code>, <code>listingReports</code>) are stripped of active user profile references or retained strictly for platform safety, fraud prevention, and animal-welfare compliance for up to 12 months.</p>
+
+      <div class="notice">
+        <strong>Option 2: Request Deletion Without the App Installed</strong><br />
+        Complete this form to open a pre-filled deletion request addressed to our support team using your registered Google account email address. Verified requests are processed within 7 business days.
+      </div>
+
+      <form id="deletionForm">
+        <label for="email">Registered Google Account Email</label>
+        <input id="email" type="email" required placeholder="you@gmail.com" />
+
+        <label for="reason">Additional Details (Optional)</label>
+        <textarea id="reason" rows="3" placeholder="Optional note or confirmation that you want all PlayWithPet cloud data deleted"></textarea>
+
+        <button type="submit">Request Permanent Account Deletion</button>
+      </form>
+      <p id="statusMsg" style="margin-top:12px;font-weight:600;"></p>
+    </article>
+  </main>
+
+  <script>
+    document.getElementById('deletionForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = document.getElementById('email').value.trim();
+      var reason = document.getElementById('reason').value.trim();
+      if (!email) return;
+      var subject = encodeURIComponent('PlayWithPet Account Deletion Request - ' + email);
+      var body = encodeURIComponent(
+        'Please permanently delete my PlayWithPet (com.playwithpet.app) account and all associated Firebase Authentication and Cloud Firestore data.\n\n' +
+        'Registered Google Email: ' + email + '\n' +
+        (reason ? 'Notes: ' + reason + '\n' : '')
+      );
+      window.location.href = 'mailto:support@playwithpet.app?subject=' + subject + '&body=' + body;
+      document.getElementById('statusMsg').textContent =
+        'Your email client has been opened to send the verified deletion request to support@playwithpet.app.';
+    });
+  </script>
+</body>
+</html>

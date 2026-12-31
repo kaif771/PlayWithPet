@@ -17,6 +17,11 @@ import * as medicationRepo from '@/database/repositories/medicationRepository';
 import * as petRepo from '@/database/repositories/petRepository';
 import * as vaccinationRepo from '@/database/repositories/vaccinationRepository';
 import {
+  AccountDeletionResult,
+  AccountDeletionStage,
+  deleteUserAccountCompletely,
+} from '@/services/accountDeletionService';
+import {
   configureGoogleSignIn,
   signInWithGoogle,
   signOutUser,
@@ -38,6 +43,7 @@ import {
   requestNotificationPermission,
   scheduleReminderNotification,
 } from '@/services/notificationService';
+import { buildCareReminders } from '@/services/reminderCore';
 import {
   ResolvedUserProfile,
   upsertUserProfileOnSignIn,
@@ -74,8 +80,6 @@ import {
   formatDisplayDate,
   formatDisplayTime,
   getTodayIsoDate,
-  isAppointmentUpcoming,
-  isMedicationActive,
 } from '@/utils/dateUtils';
 
 const STORAGE_KEYS = {
@@ -131,6 +135,10 @@ interface AppContextValue {
   clearAuthError: () => void;
   signInWithGoogleAccount: () => Promise<'success' | 'cancelled' | 'error'>;
   signOutAccount: () => Promise<void>;
+  deleteUserAccount: (options?: {
+    eraseLocalSqlite?: boolean;
+    onProgress?: (stage: AccountDeletionStage) => void;
+  }) => Promise<AccountDeletionResult>;
   addPet: (input: CreatePetInput) => Promise<Pet>;
   updatePet: (petId: string, updates: UpdatePetInput) => Promise<Pet>;
   deletePet: (petId: string) => Promise<void>;
@@ -529,6 +537,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAuthSubmitting(false);
     }
   }, []);
+
+  const deleteUserAccount = useCallback(
+    async (options?: {
+      eraseLocalSqlite?: boolean;
+      onProgress?: (stage: AccountDeletionStage) => void;
+    }): Promise<AccountDeletionResult> => {
+      if (!firebaseUser?.uid) {
+        throw new Error('No active user account is signed in.');
+      }
+      setAuthSubmitting(true);
+      setAuthError(null);
+      try {
+        const result = await deleteUserAccountCompletely({
+          uid: firebaseUser.uid,
+          eraseLocalSqlite: options?.eraseLocalSqlite ?? true,
+          onProgress: options?.onProgress,
+        });
+        setFirebaseUser(null);
+        setUser(null);
+        setCloudSyncSummary(null);
+        setMigrationProgress(null);
+        setLastMigrationResult(null);
+        if (options?.eraseLocalSqlite ?? true) {
+          await loadDatabaseState().catch(() => undefined);
+        }
+        return result;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Unable to delete account right now. Please try again.';
+        setAuthError(msg);
+        throw err;
+      } finally {
+        setAuthSubmitting(false);
+      }
+    },
+    [firebaseUser?.uid, loadDatabaseState]
+  );
 
   const addPet = useCallback(
     async (input: CreatePetInput): Promise<Pet> => {
@@ -931,7 +978,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const createPost = useCallback(
     (input: CreatePostInput) => {
-      const authorName = user?.fullName || 'Alex Morgan';
+      const authorName = user?.fullName || 'Pet Parent';
       const newPost: CommunityPost = {
         id: `post-${Date.now()}`,
         authorName,
@@ -957,7 +1004,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (postId: string, text: string) => {
       const trimmed = text.trim();
       if (!trimmed) return;
-      const author = user?.fullName || 'Alex Morgan';
+      const author = user?.fullName || 'Pet Parent';
       setPosts((prev) =>
         prev.map((post) => {
           if (post.id !== postId) return post;
@@ -1003,67 +1050,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [notificationsEnabled, vaccinations, medications, appointments]);
 
-  const reminders = useMemo<Reminder[]>(() => {
-    const petNameById = new Map(pets.map((p) => [p.id, p.name]));
-    const items: Reminder[] = [];
-
-    vaccinations.forEach((v) => {
-      if (v.status === 'Due soon' || v.status === 'Overdue') {
-        items.push({
-          id: `rem-vac-${v.id}`,
-          petId: v.petId,
-          petName: petNameById.get(v.petId) ?? 'Pet',
-          kind: 'vaccination',
-          title: v.vaccineName,
-          subtitle:
-            v.status === 'Overdue'
-              ? `Overdue • ${v.veterinarianName || 'Vet check'}`
-              : `Due soon • ${v.veterinarianName || 'Booster'}`,
-          dueLabel: formatDisplayDate(v.nextDueDate),
-          completed: Boolean(completedReminderIds[`rem-vac-${v.id}`]),
-          routeTarget: 'vaccinations',
-        });
-      }
-    });
-
-    appointments.forEach((a) => {
-      if (isAppointmentUpcoming(a)) {
-        items.push({
-          id: `rem-appt-${a.id}`,
-          petId: a.petId,
-          petName: petNameById.get(a.petId) ?? 'Pet',
-          kind: 'appointment',
-          title: a.appointmentTitle,
-          subtitle: a.clinicName || a.veterinarianName || 'Vet Appointment',
-          dueLabel: `${formatDisplayDate(a.appointmentDate)} • ${formatDisplayTime(
-            a.appointmentTime
-          )}`,
-          completed: Boolean(completedReminderIds[`rem-appt-${a.id}`]),
-          routeTarget: 'appointments',
-        });
-      }
-    });
-
-    medications.forEach((m) => {
-      if (isMedicationActive(m)) {
-        items.push({
-          id: `rem-med-${m.id}`,
-          petId: m.petId,
-          petName: petNameById.get(m.petId) ?? 'Pet',
-          kind: 'medication',
-          title: m.medicationName,
-          subtitle: `${m.dosage} • ${m.frequency}`,
-          dueLabel: m.reminderTime
-            ? formatDisplayTime(m.reminderTime)
-            : 'Active',
-          completed: Boolean(completedReminderIds[`rem-med-${m.id}`]),
-          routeTarget: 'medications',
-        });
-      }
-    });
-
-    return items;
-  }, [pets, vaccinations, appointments, medications, completedReminderIds]);
+  const reminders = useMemo<Reminder[]>(
+    () =>
+      buildCareReminders({
+        pets,
+        vaccinations,
+        appointments,
+        medications,
+        completedReminderIds,
+      }),
+    [pets, vaccinations, appointments, medications, completedReminderIds]
+  );
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -1099,6 +1096,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearAuthError,
       signInWithGoogleAccount,
       signOutAccount,
+      deleteUserAccount,
       addPet,
       updatePet,
       deletePet,
@@ -1156,6 +1154,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearAuthError,
       signInWithGoogleAccount,
       signOutAccount,
+      deleteUserAccount,
       addPet,
       updatePet,
       deletePet,
