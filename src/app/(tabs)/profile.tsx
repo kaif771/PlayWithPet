@@ -126,7 +126,7 @@ export default function ProfileScreen() {
 
   const backupSubtitle = React.useMemo(() => {
     if (!cloudSyncSummary || cloudSyncSummary.status === 'never_backed_up') {
-      return 'Back up SQLite pet records to Firestore';
+      return 'Back up pet & health records safely';
     }
     if (cloudSyncSummary.failedCount > 0) {
       return `${cloudSyncSummary.failedCount} failed • Tap to review & retry`;
@@ -138,21 +138,21 @@ export default function ProfileScreen() {
       const formatted = new Date(cloudSyncSummary.lastSuccessAt).toLocaleDateString();
       return `Last backup: ${formatted} • ${cloudSyncSummary.syncedCount} synced`;
     }
-    return 'Synced with Cloud Firestore';
+    return 'All pet records backed up';
   }, [cloudSyncSummary]);
 
   const handleSettingsPress = () => {
     Alert.alert(
-      'App & Data Settings',
-      'Pets, health records, vaccinations, medications, and appointments are stored locally in SQLite on this device.',
+      'App Preferences',
+      'Your pet profiles, health records, vaccinations, medications, and appointments are saved privately on this device.',
       [
         { text: 'Close', style: 'cancel' },
         {
-          text: 'Load Demo Pet (Bruno)',
+          text: 'Load Sample Pet (Bruno)',
           onPress: async () => {
             const added = await restoreDemoPet();
             Alert.alert(
-              added ? 'Demo Pet Loaded' : 'Already Loaded',
+              added ? 'Sample Pet Loaded' : 'Already Loaded',
               added
                 ? 'Sample pet Bruno has been added to My Pets.'
                 : 'Sample pet Bruno is already in your pet list.'
@@ -160,7 +160,7 @@ export default function ProfileScreen() {
           },
         },
         {
-          text: 'Replay Onboarding',
+          text: 'Replay Intro Tour',
           onPress: async () => {
             await resetOnboarding();
             router.replace('/onboarding');
@@ -173,7 +173,7 @@ export default function ProfileScreen() {
   const handleHelpPress = () => {
     Alert.alert(
       'Help & Support',
-      `PlayWithPet stores your pet profiles and user-entered health records locally using SQLite. Reminder notifications depend on device permissions and OS battery settings and are never a substitute for veterinary guidance.\n\nSupport: ${LEGAL_CONFIG.supportEmail}`,
+      `PlayWithPet keeps your pet profiles and user-entered health records organized safely. Reminder alerts depend on device permissions and battery settings, and never replace veterinary guidance.\n\nSupport: ${LEGAL_CONFIG.supportEmail}`,
       [
         { text: 'Close', style: 'cancel' },
         {
@@ -187,7 +187,7 @@ export default function ProfileScreen() {
   const handleLogout = () => {
     Alert.alert(
       'Log Out of PlayWithPet?',
-      'Your local SQLite pet records, photos, appointments, and cloud profile stay safely preserved.',
+      'Your saved pet records, photos, appointments, and account profile stay safely preserved.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -227,7 +227,7 @@ export default function ProfileScreen() {
             <Text style={styles.name}>{user?.fullName ?? 'Pet Parent'}</Text>
             <Text style={styles.email}>{user?.email || 'Not signed in'}</Text>
             <View style={styles.badgeWrap}>
-              <Badge label="Google • Firebase Auth" tone="success" />
+              <Badge label="Signed in with Google" tone="success" />
             </View>
           </View>
         </View>
@@ -308,18 +308,21 @@ export default function ProfileScreen() {
 
           <View style={styles.divider} />
 
-          <View style={styles.menuRow}>
+          <Pressable
+            onPress={() => router.push('/notifications')}
+            style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+          >
             <View style={[styles.menuIcon, { backgroundColor: Palette.accentSoft }]}>
               <Ionicons name="notifications" size={19} color="#D97724" />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Local Reminder Alerts</Text>
+              <Text style={styles.menuTitle}>Notifications & Reminders</Text>
               <Text style={styles.menuSubtitle}>
                 {notificationsEnabled
                   ? notificationPermissionGranted
-                    ? 'Device permission granted'
-                    : 'Enabled (permission requested on schedule)'
-                  : 'Reminders paused'}
+                    ? 'Care reminders, community & adoption alerts'
+                    : 'Alerts enabled (permission requested on schedule)'
+                  : 'Care reminder notifications paused'}
               </Text>
             </View>
             <Switch
@@ -328,7 +331,7 @@ export default function ProfileScreen() {
               trackColor={{ false: Palette.borderStrong, true: Palette.primarySoft }}
               thumbColor={notificationsEnabled ? Palette.primary : '#F4F4F5'}
             />
-          </View>
+          </Pressable>
 
           <View style={styles.divider} />
 
@@ -340,9 +343,9 @@ export default function ProfileScreen() {
               <Ionicons name="settings-outline" size={19} color={Palette.info} />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Settings & Demo Data</Text>
+              <Text style={styles.menuTitle}>App Preferences</Text>
               <Text style={styles.menuSubtitle}>
-                Onboarding & sample pet controls
+                Intro tour & sample pet controls
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
@@ -364,7 +367,7 @@ export default function ProfileScreen() {
             <View style={styles.menuTextCol}>
               <Text style={styles.menuTitle}>Help & Support</Text>
               <Text style={styles.menuSubtitle}>
-                Local storage & notification notes
+                Care guides & support details
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
@@ -384,8 +387,8 @@ export default function ProfileScreen() {
               <Text style={styles.menuTitle}>About & App Updates</Text>
               <Text style={styles.menuSubtitle}>
                 {checkingUpdate
-                  ? 'Checking latest release...'
-                  : `Installed v${installedVersion} • View release notes`}
+                  ? 'Checking for updates...'
+                  : `Installed v${installedVersion} • Check latest version`}
               </Text>
             </View>
             {checkingUpdate ? (
@@ -407,7 +410,7 @@ export default function ProfileScreen() {
             <View style={styles.menuTextCol}>
               <Text style={styles.menuTitle}>Privacy Policy, Terms & Rules</Text>
               <Text style={styles.menuSubtitle}>
-                Data usage, safety policy & retention notice
+                Data usage, community safety & terms
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
@@ -427,7 +430,7 @@ export default function ProfileScreen() {
                 Delete Account
               </Text>
               <Text style={styles.menuSubtitle}>
-                Permanently erase Firebase Auth & cloud data
+                Permanently remove your account & synced data
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
@@ -435,7 +438,7 @@ export default function ProfileScreen() {
         </View>
 
         <AppButton
-          title={checkingUpdate ? 'Checking Updates...' : 'Check Latest Release'}
+          title={checkingUpdate ? 'Checking Updates...' : 'Check for Updates'}
           variant="pastel"
           pastelColor={Pastels.peach}
           iconName="cloud-download-outline"
@@ -456,7 +459,7 @@ export default function ProfileScreen() {
         />
 
         <Text style={styles.versionNote}>
-          PlayWithPet v{installedVersion} • Firebase Auth + Local SQLite Pet Care
+          PlayWithPet v{installedVersion} • {LEGAL_CONFIG.developerName}
         </Text>
       </ScrollView>
 

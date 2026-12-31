@@ -29,7 +29,7 @@ const STAGE_LABELS: Record<AccountDeletionStage, string> = {
   verifying: 'Checking active session...',
   reauthenticating: 'Confirming your Google identity...',
   deleting_cloud_data: 'Removing cloud profile, pets, community, and booking records...',
-  deleting_auth_account: 'Deleting Firebase Authentication account...',
+  deleting_auth_account: 'Removing sign-in account...',
   clearing_local_data: 'Cleaning up device state & reminders...',
   completed: 'Account permanently deleted.',
 };
@@ -60,7 +60,7 @@ export default function AccountDeletionScreen() {
       });
       Alert.alert(
         'Account Deleted',
-        `Your Firebase account and ${result.deletedCloudDocuments} cloud record(s) have been permanently deleted.`,
+        `Your account and ${result.deletedCloudDocuments} synced record(s) have been permanently deleted.`,
         [
           {
             text: 'OK',
@@ -84,7 +84,7 @@ export default function AccountDeletionScreen() {
     if (!canConfirm) return;
     Alert.alert(
       'Permanently Delete Account?',
-      'This action cannot be undone. Your Firebase account and cloud data will be permanently deleted.',
+      'This action cannot be undone. Your account and all synced cloud data will be permanently deleted.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -140,7 +140,7 @@ export default function AccountDeletionScreen() {
           <Text style={styles.sectionTitle}>What Will Be Permanently Deleted</Text>
           <View style={styles.bulletList}>
             <Text style={styles.bulletItem}>
-              • Your Firebase Authentication sign-in account and profile (`users/{'{uid}'}`).
+              • Your Google sign-in link and PlayWithPet account profile.
             </Text>
             <Text style={styles.bulletItem}>
               • Cloud-backed pet profiles, health records, vaccinations, medications, and appointments.
@@ -166,7 +166,7 @@ export default function AccountDeletionScreen() {
                 Erase Local Device Pet Data Too
               </Text>
               <Text style={styles.switchSubtitle}>
-                Removes local SQLite pet profiles, health records, and scheduled notifications on this device.
+                Removes saved pet profiles, health records, and scheduled reminders on this phone.
               </Text>
             </View>
             <Switch

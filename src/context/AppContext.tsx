@@ -43,6 +43,7 @@ import {
   requestNotificationPermission,
   scheduleReminderNotification,
 } from '@/services/notificationService';
+import { buildCareReminders } from '@/services/reminderCore';
 import {
   ResolvedUserProfile,
   upsertUserProfileOnSignIn,
@@ -79,8 +80,6 @@ import {
   formatDisplayDate,
   formatDisplayTime,
   getTodayIsoDate,
-  isAppointmentUpcoming,
-  isMedicationActive,
 } from '@/utils/dateUtils';
 
 const STORAGE_KEYS = {
@@ -1051,67 +1050,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [notificationsEnabled, vaccinations, medications, appointments]);
 
-  const reminders = useMemo<Reminder[]>(() => {
-    const petNameById = new Map(pets.map((p) => [p.id, p.name]));
-    const items: Reminder[] = [];
-
-    vaccinations.forEach((v) => {
-      if (v.status === 'Due soon' || v.status === 'Overdue') {
-        items.push({
-          id: `rem-vac-${v.id}`,
-          petId: v.petId,
-          petName: petNameById.get(v.petId) ?? 'Pet',
-          kind: 'vaccination',
-          title: v.vaccineName,
-          subtitle:
-            v.status === 'Overdue'
-              ? `Overdue • ${v.veterinarianName || 'Vet check'}`
-              : `Due soon • ${v.veterinarianName || 'Booster'}`,
-          dueLabel: formatDisplayDate(v.nextDueDate),
-          completed: Boolean(completedReminderIds[`rem-vac-${v.id}`]),
-          routeTarget: 'vaccinations',
-        });
-      }
-    });
-
-    appointments.forEach((a) => {
-      if (isAppointmentUpcoming(a)) {
-        items.push({
-          id: `rem-appt-${a.id}`,
-          petId: a.petId,
-          petName: petNameById.get(a.petId) ?? 'Pet',
-          kind: 'appointment',
-          title: a.appointmentTitle,
-          subtitle: a.clinicName || a.veterinarianName || 'Vet Appointment',
-          dueLabel: `${formatDisplayDate(a.appointmentDate)} • ${formatDisplayTime(
-            a.appointmentTime
-          )}`,
-          completed: Boolean(completedReminderIds[`rem-appt-${a.id}`]),
-          routeTarget: 'appointments',
-        });
-      }
-    });
-
-    medications.forEach((m) => {
-      if (isMedicationActive(m)) {
-        items.push({
-          id: `rem-med-${m.id}`,
-          petId: m.petId,
-          petName: petNameById.get(m.petId) ?? 'Pet',
-          kind: 'medication',
-          title: m.medicationName,
-          subtitle: `${m.dosage} • ${m.frequency}`,
-          dueLabel: m.reminderTime
-            ? formatDisplayTime(m.reminderTime)
-            : 'Active',
-          completed: Boolean(completedReminderIds[`rem-med-${m.id}`]),
-          routeTarget: 'medications',
-        });
-      }
-    });
-
-    return items;
-  }, [pets, vaccinations, appointments, medications, completedReminderIds]);
+  const reminders = useMemo<Reminder[]>(
+    () =>
+      buildCareReminders({
+        pets,
+        vaccinations,
+        appointments,
+        medications,
+        completedReminderIds,
+      }),
+    [pets, vaccinations, appointments, medications, completedReminderIds]
+  );
 
   const value = useMemo<AppContextValue>(
     () => ({

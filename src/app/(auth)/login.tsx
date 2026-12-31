@@ -104,7 +104,7 @@ export default function LoginScreen() {
         <View style={styles.card}>
           <Text style={styles.cardHeading}>Sign In</Text>
           <Text style={styles.cardBody}>
-            Use your Google account for secure authentication. Your existing local SQLite pet profiles, vaccinations, medications, and appointments remain untouched on your device.
+            Use your Google account for quick, secure sign-in. Your saved pet profiles, vaccinations, medications, and appointments remain safe on your device.
           </Text>
 
           <Pressable
@@ -150,7 +150,7 @@ export default function LoginScreen() {
                 color={Palette.success}
               />
               <Text style={styles.trustText}>
-                Verified by Firebase Authentication
+                Secured by Google Sign-In
               </Text>
             </View>
             <View style={styles.trustItem}>
@@ -160,7 +160,7 @@ export default function LoginScreen() {
                 color={Palette.info}
               />
               <Text style={styles.trustText}>
-                Local SQLite pet records preserved
+                Offline pet records stay safe on your device
               </Text>
             </View>
           </View>

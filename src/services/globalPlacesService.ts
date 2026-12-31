@@ -16,7 +16,7 @@ const REQUEST_HEADERS: Record<string, string> =
     ? { Accept: 'application/json, */*' }
     : {
         Accept: 'application/json, */*',
-        'User-Agent': 'PlayWithPetApp/1.2.1 (https://github.com/kaif771/PlayWithPet)',
+        'User-Agent': 'PlayWithPetApp/1.3.0 (https://kaif-dev-agency.vercel.app)',
       };
 
 const CACHE_TTL_MS = 10 * 60 * 1000;

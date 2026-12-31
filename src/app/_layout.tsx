@@ -28,7 +28,8 @@ function AuthNavigationGuard({ children }: { children: React.ReactNode }) {
     rootSegment === 'community' ||
     rootSegment === 'adoption' ||
     rootSegment === 'lost-found' ||
-    rootSegment === 'account-deletion';
+    rootSegment === 'account-deletion' ||
+    rootSegment === 'notifications';
   const isAuthRoute = rootSegment === '(auth)';
 
   useEffect(() => {
@@ -105,6 +106,10 @@ export default function RootLayout() {
             />
             <Stack.Screen
               name="account-deletion"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="notifications"
               options={{ animation: 'slide_from_right' }}
             />
             <Stack.Screen

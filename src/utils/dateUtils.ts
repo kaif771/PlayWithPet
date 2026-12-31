@@ -1,4 +1,4 @@
-import { Appointment, Medication, VaccinationStatus } from '@/types';
+import type { Appointment, Medication, VaccinationStatus } from '@/types';
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_24_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;

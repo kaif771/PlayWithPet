@@ -10,6 +10,7 @@ const {
   isAccountDeletionPhraseValid,
   requiresProactiveReauth,
 } = require('../.tmp-test/services/accountDeletionCore.js');
+const { LEGAL_CONFIG } = require('../.tmp-test/config/legal.js');
 
 test('1. Account deletion confirmation phrase & proactive reauth threshold', () => {
   assert.equal(ACCOUNT_DELETION_CONFIRMATION_WORD, 'DELETE');
@@ -91,4 +92,44 @@ test('3. Google Play production manifest, app.json, eas.json, and legal pages ar
       `Missing docs/legal/${fileName}`
     );
   }
+
+  assert.equal(LEGAL_CONFIG.developerName, 'Kaif x Ahamed Studios');
+  assert.equal(
+    LEGAL_CONFIG.privacyPolicyUrl,
+    'https://kaif-dev-agency.vercel.app/privacy-policy'
+  );
+  assert.equal(LEGAL_CONFIG.containsAds, false);
+  assert.ok(LEGAL_CONFIG.targetAndroidApiLevel >= 36);
+
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')
+  );
+  assert.equal(Boolean(pkg.dependencies?.['react-native-google-mobile-ads']), false);
+
+  const iconPath = path.join(
+    process.cwd(),
+    'docs',
+    'play-store',
+    'assets',
+    'app-icon-512x512.png'
+  );
+  const fgPath = path.join(
+    process.cwd(),
+    'docs',
+    'play-store',
+    'assets',
+    'feature-graphic-1024x500.png'
+  );
+  assert.equal(fs.existsSync(iconPath), true);
+  assert.equal(fs.existsSync(fgPath), true);
+  const iconBuf = fs.readFileSync(iconPath);
+  const fgBuf = fs.readFileSync(fgPath);
+  assert.ok(iconBuf.length <= 1024 * 1024);
+  // PNG IHDR width/height bytes 16..24 and colorType byte 25 (6=RGBA, 2=RGB no alpha)
+  assert.equal(iconBuf.readUInt32BE(16), 512);
+  assert.equal(iconBuf.readUInt32BE(20), 512);
+  assert.equal(iconBuf[25], 6);
+  assert.equal(fgBuf.readUInt32BE(16), 1024);
+  assert.equal(fgBuf.readUInt32BE(20), 500);
+  assert.equal(fgBuf[25], 2);
 });

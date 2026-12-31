@@ -98,7 +98,7 @@ export default function LegalScreen() {
           <View style={styles.card}>
             <Text style={styles.docTitle}>PlayWithPet Privacy Policy</Text>
             <Text style={styles.metaLine}>
-              Package: {LEGAL_CONFIG.packageId} • Contact: {LEGAL_CONFIG.supportEmail}
+              Developer: {LEGAL_CONFIG.developerName} • Package: {LEGAL_CONFIG.packageId} • Contact: {LEGAL_CONFIG.supportEmail}
             </Text>
 
             <Text style={styles.heading}>1. Authentication & Account Data</Text>
@@ -135,7 +135,7 @@ export default function LegalScreen() {
           <View style={styles.card}>
             <Text style={styles.docTitle}>Terms of Service</Text>
             <Text style={styles.metaLine}>
-              Application: {LEGAL_CONFIG.appName} • Contact: {LEGAL_CONFIG.supportEmail}
+              Developer: {LEGAL_CONFIG.developerName} • Application: {LEGAL_CONFIG.appName} • Contact: {LEGAL_CONFIG.supportEmail}
             </Text>
 
             <Text style={styles.heading}>1. Veterinary & Emergency Disclaimer</Text>
