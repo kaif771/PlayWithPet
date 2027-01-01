@@ -3,7 +3,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   RefreshControl,
@@ -18,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { EmptyState } from '@/components/common/EmptyState';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { CommunityPostCard } from '@/components/community/CommunityPostCard';
@@ -63,6 +63,15 @@ export default function CommunityUserProfileScreen() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [deletePostTarget, setDeletePostTarget] =
+    useState<FirestoreCommunityPost | null>(null);
+  const [deletingPost, setDeletingPost] = useState(false);
+  const [confirmBlockVisible, setConfirmBlockVisible] = useState(false);
+  const [blockingUser, setBlockingUser] = useState(false);
+  const [errorDialog, setErrorDialog] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
   const [followBusy, setFollowBusy] = useState(false);
   const [messageBusy, setMessageBusy] = useState(false);
 
@@ -102,10 +111,10 @@ export default function CommunityUserProfileScreen() {
         setBlockedList(blocks);
         setIsBlockedByMe(blocks.some((b) => b.blockedUid === targetUid));
       } catch (error) {
-        Alert.alert(
-          'Unable to Load Profile',
-          error instanceof Error ? error.message : 'Please try again.'
-        );
+        setErrorDialog({
+          title: 'Unable to Load Profile',
+          message: error instanceof Error ? error.message : 'Please try again.',
+        });
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -142,10 +151,11 @@ export default function CommunityUserProfileScreen() {
       setProfile(updated);
       setEditModalVisible(false);
     } catch (error) {
-      Alert.alert(
-        'Cannot Save Profile',
-        error instanceof Error ? error.message : 'Please check your inputs.'
-      );
+      setErrorDialog({
+        title: 'Cannot Save Profile',
+        message:
+          error instanceof Error ? error.message : 'Please check your inputs.',
+      });
     } finally {
       setSavingProfile(false);
     }
@@ -171,10 +181,10 @@ export default function CommunityUserProfileScreen() {
         );
       }
     } catch (error) {
-      Alert.alert(
-        'Action Failed',
-        error instanceof Error ? error.message : 'Please try again.'
-      );
+      setErrorDialog({
+        title: 'Action Failed',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
     } finally {
       setFollowBusy(false);
     }
@@ -190,10 +200,11 @@ export default function CommunityUserProfileScreen() {
         params: { id: conv.id },
       });
     } catch (error) {
-      Alert.alert(
-        'Messaging Unavailable',
-        error instanceof Error ? error.message : 'Unable to start chat.'
-      );
+      setErrorDialog({
+        title: 'Messaging Unavailable',
+        message:
+          error instanceof Error ? error.message : 'Unable to start chat.',
+      });
     } finally {
       setMessageBusy(false);
     }
@@ -213,24 +224,46 @@ export default function CommunityUserProfileScreen() {
       return;
     }
 
-    Alert.alert(
-      `Block ${profile.displayName}?`,
-      'You will no longer see their posts or comments.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Block',
-          style: 'destructive',
-          onPress: async () => {
-            await blockUser({
-              blockedUid: profile.uid,
-              blockedDisplayName: profile.displayName,
-            });
-            setIsBlockedByMe(true);
-          },
-        },
-      ]
-    );
+    setConfirmBlockVisible(true);
+  };
+
+  const handleConfirmBlock = async () => {
+    if (!profile || blockingUser) return;
+    setBlockingUser(true);
+    try {
+      await blockUser({
+        blockedUid: profile.uid,
+        blockedDisplayName: profile.displayName,
+      });
+      setIsBlockedByMe(true);
+      setConfirmBlockVisible(false);
+    } catch (error) {
+      setConfirmBlockVisible(false);
+      setErrorDialog({
+        title: 'Block Failed',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setBlockingUser(false);
+    }
+  };
+
+  const handleConfirmDeletePost = async () => {
+    if (!deletePostTarget || deletingPost) return;
+    setDeletingPost(true);
+    try {
+      await deleteCommunityPost(deletePostTarget.id);
+      setPosts((prev) => prev.filter((p) => p.id !== deletePostTarget.id));
+      setDeletePostTarget(null);
+    } catch (error) {
+      setDeletePostTarget(null);
+      setErrorDialog({
+        title: 'Delete Failed',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setDeletingPost(false);
+    }
   };
 
   return (
@@ -467,11 +500,7 @@ export default function CommunityUserProfileScreen() {
                       params: { editPostId: post.id },
                     })
                   }
-                  onDelete={() => {
-                    deleteCommunityPost(post.id).then(() =>
-                      setPosts((prev) => prev.filter((p) => p.id !== post.id))
-                    );
-                  }}
+                  onDelete={() => setDeletePostTarget(post)}
                 />
               ))}
             </View>
@@ -596,6 +625,47 @@ export default function CommunityUserProfileScreen() {
         targetAuthorUid={profile?.uid ?? null}
         targetLabel="Profile"
         onClose={() => setReportVisible(false)}
+      />
+
+      <ConfirmModal
+        visible={Boolean(deletePostTarget)}
+        title="Delete Post"
+        message="Delete this post permanently from PlayWithPet Community?"
+        iconName="trash-outline"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        loading={deletingPost}
+        onCancel={() => {
+          if (!deletingPost) setDeletePostTarget(null);
+        }}
+        onConfirm={handleConfirmDeletePost}
+      />
+
+      <ConfirmModal
+        visible={confirmBlockVisible}
+        title={`Block ${profile?.displayName ?? 'Member'}?`}
+        message="You will no longer see their posts or comments."
+        iconName="ban-outline"
+        confirmLabel="Block"
+        cancelLabel="Cancel"
+        destructive
+        loading={blockingUser}
+        onCancel={() => {
+          if (!blockingUser) setConfirmBlockVisible(false);
+        }}
+        onConfirm={handleConfirmBlock}
+      />
+
+      <ConfirmModal
+        visible={Boolean(errorDialog)}
+        title={errorDialog?.title ?? ''}
+        message={errorDialog?.message ?? ''}
+        iconName="alert-circle-outline"
+        confirmLabel="OK"
+        cancelLabel={null}
+        onCancel={() => setErrorDialog(null)}
+        onConfirm={() => setErrorDialog(null)}
       />
     </SafeAreaView>
   );

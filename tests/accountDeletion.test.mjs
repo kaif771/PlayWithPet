@@ -96,7 +96,11 @@ test('3. Google Play production manifest, app.json, eas.json, and legal pages ar
   assert.equal(LEGAL_CONFIG.developerName, 'Kaif x Ahamed Studios');
   assert.equal(
     LEGAL_CONFIG.privacyPolicyUrl,
-    'https://kaif-dev-agency.vercel.app/privacy-policy'
+    'https://kaif-dev-agency.vercel.app/'
+  );
+  assert.equal(
+    LEGAL_CONFIG.termsOfServiceUrl,
+    'https://kaif-dev-agency.vercel.app/'
   );
   assert.equal(LEGAL_CONFIG.containsAds, false);
   assert.ok(LEGAL_CONFIG.targetAndroidApiLevel >= 36);

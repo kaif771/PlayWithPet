@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 
 import { Palette, Pastels } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 
 export type ButtonVariant =
   | 'primary'
@@ -31,6 +31,7 @@ interface AppButtonProps {
   disabled?: boolean;
   fullWidth?: boolean;
   compact?: boolean;
+  pill?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }
@@ -45,6 +46,7 @@ export function AppButton({
   disabled = false,
   fullWidth = false,
   compact = false,
+  pill = false,
   style,
   accessibilityLabel,
 }: AppButtonProps) {
@@ -73,12 +75,13 @@ export function AppButton({
       android_ripple={{
         color:
           variant === 'primary'
-            ? 'rgba(255,255,255,0.22)'
-            : 'rgba(233,144,0,0.14)',
+            ? 'rgba(255,255,255,0.2)'
+            : 'rgba(233,144,0,0.12)',
       }}
       style={({ pressed }) => [
         styles.base,
         compact ? styles.compact : styles.regular,
+        pill && styles.pill,
         fullWidth && styles.fullWidth,
         variantStyle,
         pressed && !isDisabled && styles.pressed,
@@ -93,7 +96,7 @@ export function AppButton({
           {iconName ? (
             <Ionicons
               name={iconName}
-              size={compact ? 16 : 18}
+              size={compact ? 15 : 17}
               color={textColor}
               style={styles.icon}
             />
@@ -129,7 +132,7 @@ export function IconCircleButton({
   iconName,
   onPress,
   accessibilityLabel,
-  size = 44,
+  size = 40,
   iconColor = Palette.charcoal,
   backgroundColor = Palette.white,
   badgeDot = false,
@@ -138,7 +141,7 @@ export function IconCircleButton({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={6}
+      hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
@@ -153,7 +156,7 @@ export function IconCircleButton({
         style,
       ]}
     >
-      <Ionicons name={iconName} size={Math.round(size * 0.46)} color={iconColor} />
+      <Ionicons name={iconName} size={Math.round(size * 0.48)} color={iconColor} />
       {badgeDot ? <View style={styles.dot} pointerEvents="none" /> : null}
     </Pressable>
   );
@@ -164,38 +167,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     overflow: 'hidden',
   },
+  pill: {
+    borderRadius: Radius.pill,
+  },
   regular: {
-    minHeight: 48,
+    minHeight: 46,
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
+    paddingVertical: 11,
   },
   compact: {
-    minHeight: 42,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+    minHeight: 38,
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: 7,
   },
   fullWidth: {
     width: '100%',
   },
   primary: {
     backgroundColor: Palette.primary,
-    ...Shadows.subtle,
   },
   secondary: {
     backgroundColor: Palette.white,
     borderWidth: 1,
-    borderColor: Palette.border,
-    ...Shadows.subtle,
+    borderColor: Palette.borderStrong,
   },
   pastel: {
     backgroundColor: Pastels.peach,
   },
   outline: {
-    backgroundColor: Palette.white,
-    borderWidth: 1.5,
+    backgroundColor: 'transparent',
+    borderWidth: 1.25,
     borderColor: Palette.primary,
   },
   destructive: {
@@ -205,14 +209,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   pressed: {
-    opacity: 0.86,
-    transform: [{ scale: 0.985 }],
+    opacity: 0.84,
   },
   disabled: {
-    opacity: 0.5,
+    opacity: 0.48,
   },
   icon: {
-    marginRight: Spacing.xs + 2,
+    marginRight: 6,
   },
   label: {
     ...Typography.bodyMedium,
@@ -226,15 +229,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: Palette.border,
-    ...Shadows.subtle,
   },
   dot: {
     position: 'absolute',
-    top: 9,
-    right: 10,
+    top: 8,
+    right: 9,
     width: 8,
     height: 8,
     borderRadius: 4,
     backgroundColor: Palette.primary,
+    borderWidth: 1.5,
+    borderColor: Palette.white,
   },
 });

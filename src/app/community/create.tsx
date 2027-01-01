@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import { COMMUNITY_POST_CATEGORIES } from '@/services/communityCore';
 import {
@@ -55,8 +55,7 @@ export default function CreateCommunityPostScreen() {
   );
   const [submitting, setSubmitting] = useState(false);
 
-  const nonDemoPets = pets.filter((p) => !p.isDemo);
-  const selectablePets = nonDemoPets.length > 0 ? nonDemoPets : pets;
+  const selectablePets = pets.filter((p) => !p.isDemo);
 
   useEffect(() => {
     let active = true;
@@ -296,8 +295,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -334,12 +333,11 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     padding: Spacing.lg,
     gap: Spacing.sm + 2,
-    ...Shadows.card,
   },
   labelRow: {
     flexDirection: 'row',
@@ -366,7 +364,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
     backgroundColor: Palette.background,
     borderWidth: 1,
     borderColor: Palette.borderStrong,

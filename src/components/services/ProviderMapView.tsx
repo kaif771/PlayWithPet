@@ -76,10 +76,9 @@ export function ProviderMapView({
   <div id="map"></div>
   <script>
     try {
-      var map = L.map('map').setView([${centerLat}, ${centerLon}], ${initialZoom});
+      var map = L.map('map', { attributionControl: false }).setView([${centerLat}, ${centerLon}], ${initialZoom});
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap'
+        maxZoom: 19
       }).addTo(map);
 
       var bounds = [];
@@ -241,28 +240,17 @@ export function ProviderMapView({
           />
         )}
       </View>
-      <View style={styles.captionBar}>
-        <Ionicons
-          name="information-circle-outline"
-          size={15}
-          color={Palette.mutedText}
-        />
-        <Text style={styles.captionText}>
-          Showing {mappableProviders.length} mapped{' '}
-          {mappableProviders.length === 1 ? 'provider' : 'providers'} via OpenStreetMap (no paid map API key required). Tap a pin to inspect.
-        </Text>
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.sm,
+    flex: 1,
   },
   mapFrame: {
     height: 360,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: Palette.border,
@@ -271,17 +259,6 @@ const styles = StyleSheet.create({
   webview: {
     flex: 1,
     backgroundColor: Palette.background,
-  },
-  captionBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: Spacing.xs,
-  },
-  captionText: {
-    ...Typography.caption,
-    color: Palette.mutedText,
-    flex: 1,
   },
   fallbackCard: {
     backgroundColor: Palette.white,

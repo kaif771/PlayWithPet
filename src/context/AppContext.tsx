@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 
 import { MOCK_POSTS } from '@/data/mockPosts';
-import { getDatabase, insertBrunoDemoSample } from '@/database/database';
+import { getDatabase } from '@/database/database';
 import * as appointmentRepo from '@/database/repositories/appointmentRepository';
 import * as healthRecordRepo from '@/database/repositories/healthRecordRepository';
 import * as medicationRepo from '@/database/repositories/medicationRepository';
@@ -142,7 +142,6 @@ interface AppContextValue {
   addPet: (input: CreatePetInput) => Promise<Pet>;
   updatePet: (petId: string, updates: UpdatePetInput) => Promise<Pet>;
   deletePet: (petId: string) => Promise<void>;
-  restoreDemoPet: () => Promise<boolean>;
   getHealthRecordsForPet: (petId: string) => Promise<HealthRecord[]>;
   addHealthRecord: (input: CreateHealthRecordInput) => Promise<HealthRecord>;
   editHealthRecord: (
@@ -385,7 +384,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [isHydrated, firebaseUser?.uid, refreshCloudSyncSummary]);
 
   const loadCloudBackupPreview = useCallback(
-    async (includeDemoPets = true): Promise<MigrationPreview | null> => {
+    async (includeDemoPets = false): Promise<MigrationPreview | null> => {
       if (!firebaseUser?.uid) return null;
       return getCloudBackupPreview(firebaseUser.uid, includeDemoPets);
     },
@@ -613,12 +612,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [loadDatabaseState]
   );
-
-  const restoreDemoPet = useCallback(async (): Promise<boolean> => {
-    const inserted = await insertBrunoDemoSample();
-    await loadDatabaseState();
-    return inserted;
-  }, [loadDatabaseState]);
 
   const getHealthRecordsForPet = useCallback(async (petId: string) => {
     return healthRecordRepo.getHealthRecordsByPet(petId);
@@ -982,8 +975,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const newPost: CommunityPost = {
         id: `post-${Date.now()}`,
         authorName,
-        petName: input.petName.trim() || 'Bruno',
-        petBreed: input.petBreed.trim() || 'Golden Retriever',
+        petName: input.petName.trim() || 'My Pet',
+        petBreed: input.petBreed.trim() || 'Mixed Breed',
         petType: input.petType,
         category: input.category,
         timeAgo: 'Just now',
@@ -1100,7 +1093,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addPet,
       updatePet,
       deletePet,
-      restoreDemoPet,
       getHealthRecordsForPet,
       addHealthRecord,
       editHealthRecord,
@@ -1158,7 +1150,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addPet,
       updatePet,
       deletePet,
-      restoreDemoPet,
       getHealthRecordsForPet,
       addHealthRecord,
       editHealthRecord,

@@ -11,37 +11,37 @@ export const Spacing = {
 } as const;
 
 export const Radius = {
-  sm: 10,
-  md: 14,
-  lg: 20,
-  xl: 24,
-  xxl: 28,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 24,
   pill: 999,
 } as const;
 
 export const Typography = {
   heroTitle: {
-    fontSize: 28,
+    fontSize: 25,
     fontWeight: '800' as const,
-    lineHeight: 34,
+    lineHeight: 31,
     letterSpacing: -0.4,
   },
   screenTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '800' as const,
-    lineHeight: 30,
+    lineHeight: 28,
     letterSpacing: -0.3,
   },
   sectionTitle: {
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: '700' as const,
-    lineHeight: 25,
+    lineHeight: 23,
     letterSpacing: -0.2,
   },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700' as const,
-    lineHeight: 22,
+    lineHeight: 21,
   },
   body: {
     fontSize: 14,
@@ -66,9 +66,10 @@ export const Typography = {
 } as const;
 
 export const Shadows: Record<'card' | 'floating' | 'subtle', ViewStyle> = {
-  subtle: Platform.select<ViewStyle>({
+  subtle: {},
+  card: Platform.select<ViewStyle>({
     ios: {
-      shadowColor: '#171717',
+      shadowColor: '#252525',
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.04,
       shadowRadius: 8,
@@ -77,44 +78,27 @@ export const Shadows: Record<'card' | 'floating' | 'subtle', ViewStyle> = {
       elevation: 1,
     },
     default: {
-      shadowColor: '#171717',
+      shadowColor: '#252525',
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.04,
       shadowRadius: 8,
     },
   }),
-  card: Platform.select<ViewStyle>({
-    ios: {
-      shadowColor: '#171717',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.05,
-      shadowRadius: 12,
-    },
-    android: {
-      elevation: 2,
-    },
-    default: {
-      shadowColor: '#171717',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.05,
-      shadowRadius: 12,
-    },
-  }),
   floating: Platform.select<ViewStyle>({
     ios: {
-      shadowColor: '#050505',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.16,
-      shadowRadius: 18,
+      shadowColor: '#161616',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.14,
+      shadowRadius: 16,
     },
     android: {
-      elevation: 7,
+      elevation: 6,
     },
     default: {
-      shadowColor: '#050505',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.16,
-      shadowRadius: 18,
+      shadowColor: '#161616',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.14,
+      shadowRadius: 16,
     },
   }),
 };

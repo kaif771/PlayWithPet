@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -17,7 +16,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import type {
   ConflictResolutionAction,
@@ -69,19 +68,18 @@ export default function CloudBackupScreen() {
 
   const [preview, setPreview] = useState<MigrationPreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(true);
-  const [includeDemoPets, setIncludeDemoPets] = useState(true);
   const [userConfirmed, setUserConfirmed] = useState(false);
 
   const loadScreenState = useCallback(async () => {
     setLoadingPreview(true);
     try {
       await refreshCloudSyncSummary();
-      const nextPreview = await loadCloudBackupPreview(includeDemoPets);
+      const nextPreview = await loadCloudBackupPreview(false);
       setPreview(nextPreview);
     } finally {
       setLoadingPreview(false);
     }
-  }, [refreshCloudSyncSummary, loadCloudBackupPreview, includeDemoPets]);
+  }, [refreshCloudSyncSummary, loadCloudBackupPreview]);
 
   useFocusEffect(
     useCallback(() => {
@@ -101,18 +99,6 @@ export default function CloudBackupScreen() {
       Math.max(0, migrationProgress.processed / migrationProgress.total)
     );
   }, [migrationProgress]);
-
-  const handleToggleIncludeDemo = async (value: boolean) => {
-    if (migrationRunning) return;
-    setIncludeDemoPets(value);
-    setLoadingPreview(true);
-    try {
-      const nextPreview = await loadCloudBackupPreview(value);
-      setPreview(nextPreview);
-    } finally {
-      setLoadingPreview(false);
-    }
-  };
 
   const handleStartBackup = () => {
     if (migrationRunning) return;
@@ -140,7 +126,7 @@ export default function CloudBackupScreen() {
           text: 'Back Up Now',
           onPress: async () => {
             try {
-              const result = await startCloudBackup({ includeDemoPets });
+              const result = await startCloudBackup({ includeDemoPets: false });
               await loadScreenState();
               if (result.failedCount === 0 && result.conflictCount === 0) {
                 Alert.alert(
@@ -161,7 +147,7 @@ export default function CloudBackupScreen() {
     if (migrationRunning) return;
     if (!firebaseUser?.uid) return;
     try {
-      await retryFailedCloudBackupRecords({ includeDemoPets });
+      await retryFailedCloudBackupRecords({ includeDemoPets: false });
       await loadScreenState();
     } catch {
       // Error banner already updated in AppContext
@@ -188,7 +174,7 @@ export default function CloudBackupScreen() {
           onPress: async () => {
             try {
               await startCloudBackup({
-                includeDemoPets,
+                includeDemoPets: false,
                 conflictResolutions: { [key]: action },
               });
               await loadScreenState();
@@ -299,24 +285,6 @@ export default function CloudBackupScreen() {
                 • Existing device records and scheduled reminders are never deleted.
               </Text>
             </View>
-          </View>
-
-          <View style={styles.toggleRow}>
-            <View style={styles.toggleTextCol}>
-              <Text style={styles.bodyMedium}>Include Sample Pet (Bruno)</Text>
-              <Text style={styles.captionText}>
-                {preview?.demoPetCount
-                  ? `${preview.demoPetCount} sample pet stored on device`
-                  : 'No sample pet currently stored'}
-              </Text>
-            </View>
-            <Switch
-              value={includeDemoPets}
-              onValueChange={handleToggleIncludeDemo}
-              disabled={migrationRunning}
-              trackColor={{ false: Palette.borderStrong, true: Palette.primarySoft }}
-              thumbColor={includeDemoPets ? Palette.primary : '#F4F4F5'}
-            />
           </View>
 
           {loadingPreview ? (
@@ -527,12 +495,11 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     padding: Spacing.lg,
     gap: Spacing.md,
-    ...Shadows.card,
   },
   accountRow: {
     flexDirection: 'row',
@@ -625,18 +592,6 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: '#266B4F',
     lineHeight: 18,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-    paddingTop: Spacing.md,
-  },
-  toggleTextCol: {
-    flex: 1,
-    paddingRight: Spacing.md,
   },
   loadingRow: {
     flexDirection: 'row',

@@ -19,7 +19,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Palette, Pastels } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import {
   listAdoptionNotifications,
@@ -609,8 +609,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -638,18 +638,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tabChip: {
-    paddingHorizontal: Spacing.md + 2,
-    height: 36,
+    paddingHorizontal: Spacing.md,
+    height: 34,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
   },
   tabChipActive: {
-    backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
+    backgroundColor: Palette.charcoal,
+    borderColor: Palette.charcoal,
   },
   tabChipText: {
     ...Typography.caption,
@@ -670,16 +670,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
-    padding: Spacing.lg,
-    ...Shadows.card,
+    padding: Spacing.md + 2,
   },
   prefIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: Radius.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -706,10 +705,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   loadingCard: {
-    backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    borderColor: Palette.border,
     padding: Spacing.xxxl,
     alignItems: 'center',
     gap: Spacing.md,
@@ -755,11 +750,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
-    padding: Spacing.lg,
-    ...Shadows.card,
+    padding: Spacing.md + 2,
   },
   alertCardUnread: {
     borderColor: '#F6C677',
@@ -769,9 +763,9 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   alertIconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: Radius.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

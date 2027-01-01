@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette, Pastels } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Spacing, Typography } from '@/constants/spacing';
 import { AppButton } from './AppButton';
 
 interface EmptyStateProps {
@@ -24,7 +24,7 @@ export function EmptyState({
   return (
     <View style={styles.container}>
       <View style={styles.iconCircle}>
-        <Ionicons name={iconName} size={30} color={Palette.primaryDark} />
+        <Ionicons name={iconName} size={26} color={Palette.primaryDark} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>
@@ -32,7 +32,7 @@ export function EmptyState({
         <AppButton
           title={actionLabel}
           onPress={onAction}
-          iconName="add-circle-outline"
+          compact
           style={styles.button}
         />
       ) : null}
@@ -42,18 +42,14 @@ export function EmptyState({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
-    padding: Spacing.xxl,
+    paddingVertical: Spacing.xxl,
+    paddingHorizontal: Spacing.lg,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Palette.border,
-    ...Shadows.card,
   },
   iconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: Pastels.peach,
     alignItems: 'center',
     justifyContent: 'center',
@@ -63,13 +59,13 @@ const styles = StyleSheet.create({
     ...Typography.sectionTitle,
     color: Palette.charcoal,
     textAlign: 'center',
-    marginBottom: Spacing.xs + 2,
+    marginBottom: Spacing.xs,
   },
   description: {
     ...Typography.body,
     color: Palette.mutedText,
     textAlign: 'center',
-    maxWidth: 290,
+    maxWidth: 300,
   },
   button: {
     marginTop: Spacing.lg,

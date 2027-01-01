@@ -17,7 +17,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import {
   listAdoptionNotifications,
@@ -194,8 +194,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -220,14 +220,13 @@ const styles = StyleSheet.create({
   infoNoteText: { ...Typography.caption, color: Palette.charcoal, flex: 1 },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
-    padding: Spacing.lg,
+    padding: Spacing.md + 2,
     gap: 4,
-    ...Shadows.subtle,
   },
-  cardUnread: { borderColor: '#F3B4B4', backgroundColor: '#FFF9F9' },
+  cardUnread: { borderColor: '#F6C677', backgroundColor: Palette.creamSurface },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',

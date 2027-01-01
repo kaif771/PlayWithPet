@@ -14,7 +14,7 @@ import { Pet } from '@/types';
 
 export default function MyPetsScreen() {
   const router = useRouter();
-  const { pets, vaccinations, deletePet, restoreDemoPet } = useApp();
+  const { pets, vaccinations, deletePet } = useApp();
 
   const handleConfirmDelete = (pet: Pet) => {
     Alert.alert(
@@ -61,13 +61,6 @@ export default function MyPetsScreen() {
               actionLabel="Add Your First Pet"
               onAction={() => router.push('/pet/add')}
             />
-            <AppButton
-              title="Load Demo Sample Pet (Bruno)"
-              variant="outline"
-              iconName="sparkles-outline"
-              onPress={restoreDemoPet}
-              style={styles.restoreBtn}
-            />
           </View>
         ) : (
           <View style={styles.list}>
@@ -113,9 +106,6 @@ const styles = StyleSheet.create({
   },
   emptyWrap: {
     gap: Spacing.md,
-  },
-  restoreBtn: {
-    alignSelf: 'center',
   },
   list: {
     gap: Spacing.md + 2,

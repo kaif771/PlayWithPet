@@ -15,8 +15,8 @@ import { AppButton, IconCircleButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PetAvatar } from '@/components/common/PetAvatar';
-import { Palette, Pastels } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Palette } from '@/constants/colors';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import { HealthRecord } from '@/types';
 import {
@@ -248,16 +248,18 @@ export default function PetProfileScreen() {
             {pet.color ? ` • ${pet.color}` : ''}
           </Text>
 
-          <View style={styles.statsRow}>
-            <View style={[styles.statBox, { backgroundColor: Pastels.lavender }]}>
+          <View style={styles.statsStrip}>
+            <View style={styles.statCell}>
               <Text style={styles.statLabel}>Age</Text>
               <Text style={styles.statValue}>{ageLabel}</Text>
             </View>
-            <View style={[styles.statBox, { backgroundColor: Pastels.softPink }]}>
+            <View style={styles.statDivider} />
+            <View style={styles.statCell}>
               <Text style={styles.statLabel}>Gender</Text>
               <Text style={styles.statValue}>{pet.gender}</Text>
             </View>
-            <View style={[styles.statBox, { backgroundColor: Pastels.mintGreen }]}>
+            <View style={styles.statDivider} />
+            <View style={styles.statCell}>
               <Text style={styles.statLabel}>Weight</Text>
               <Text style={styles.statValue}>{weightLabel}</Text>
             </View>
@@ -559,13 +561,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroCard: {
-    backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
-    padding: Spacing.xl,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Palette.border,
-    ...Shadows.card,
+    paddingVertical: Spacing.sm,
   },
   petName: {
     ...Typography.heroTitle,
@@ -578,38 +575,41 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textAlign: 'center',
   },
-  statsRow: {
+  statsStrip: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    alignItems: 'center',
     alignSelf: 'stretch',
-    gap: Spacing.sm,
+    backgroundColor: Palette.white,
+    borderRadius: Radius.md + 2,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    paddingVertical: Spacing.md,
     marginTop: Spacing.lg,
   },
-  statBox: {
+  statCell: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.lg,
   },
   statLabel: {
     ...Typography.caption,
-    color: Palette.secondaryText,
-    fontWeight: '600',
+    color: Palette.mutedText,
   },
   statValue: {
     ...Typography.bodyMedium,
     color: Palette.charcoal,
-    fontWeight: '800',
-    marginTop: 3,
+    fontWeight: '700',
+    marginTop: 2,
   },
   statDivider: {
-    width: 0,
+    width: StyleSheet.hairlineWidth,
+    height: 28,
+    backgroundColor: Palette.borderStrong,
   },
   dobCaption: {
     ...Typography.caption,
     color: Palette.mutedText,
-    marginTop: Spacing.md,
+    marginTop: Spacing.sm + 2,
   },
   shortcutsGrid: {
     flexDirection: 'row',
@@ -619,19 +619,18 @@ const styles = StyleSheet.create({
   shortcutCard: {
     width: '47.8%',
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     padding: Spacing.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
-    ...Shadows.subtle,
   },
   pressed: {
-    opacity: 0.9,
+    opacity: 0.88,
   },
   shortcutIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.sm,
@@ -647,11 +646,10 @@ const styles = StyleSheet.create({
   },
   sectionCard: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     padding: Spacing.lg,
     borderWidth: 1,
     borderColor: Palette.border,
-    ...Shadows.subtle,
   },
   cardHeader: {
     flexDirection: 'row',

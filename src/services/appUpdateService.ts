@@ -17,7 +17,7 @@ export function getInstalledAppVersion(): string {
   return (
     Application.nativeApplicationVersion ||
     Constants.expoConfig?.version ||
-    '1.3.0'
+    '1.4.0'
   );
 }
 

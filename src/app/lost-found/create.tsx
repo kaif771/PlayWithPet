@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/common/AppButton';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import {
   ADOPTION_GENDERS,
@@ -455,8 +455,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -492,19 +492,18 @@ const styles = StyleSheet.create({
   modeTextActive: { color: Palette.white },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     padding: Spacing.lg,
     gap: Spacing.sm + 2,
-    ...Shadows.card,
   },
   label: { ...Typography.cardTitle, color: Palette.charcoal },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs + 2 },
   chip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
     backgroundColor: Palette.background,

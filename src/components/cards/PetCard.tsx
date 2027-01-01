@@ -3,34 +3,37 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/common/Badge';
-import { getPaletteIndexFromId, PetAvatar } from '@/components/common/PetAvatar';
+import {
+  getPaletteIndexFromId,
+  PetAvatar,
+} from '@/components/common/PetAvatar';
 import { Palette, PastelCardSequence } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { Pet } from '@/types';
 import { calculateAgeFromDob } from '@/utils/dateUtils';
 
 interface PetCardProps {
   pet: Pet;
+  vaccineCount?: number;
+  variant?: 'default' | 'featured';
   onPress: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
-  variant?: 'featured' | 'list';
-  vaccineCount?: number;
 }
 
 export function PetCard({
   pet,
+  vaccineCount,
+  variant = 'default',
   onPress,
   onEdit,
   onDelete,
-  variant = 'list',
-  vaccineCount,
 }: PetCardProps) {
-  const isFeatured = variant === 'featured';
   const ageLabel = calculateAgeFromDob(pet.dateOfBirth);
   const weightLabel = `${pet.weight} ${pet.weightUnit}`;
   const paletteIdx = getPaletteIndexFromId(pet.id || pet.name);
   const pastel = PastelCardSequence[paletteIdx % PastelCardSequence.length];
+  const isFeatured = variant === 'featured';
 
   return (
     <View
@@ -51,8 +54,7 @@ export function PetCard({
           type={pet.species}
           photoUri={pet.photoUri}
           paletteIndex={paletteIdx}
-          size={isFeatured ? 70 : 62}
-          showInitialBadge
+          size={isFeatured ? 68 : 60}
         />
         <View style={styles.infoCol}>
           <View style={styles.nameRow}>
@@ -61,41 +63,17 @@ export function PetCard({
             </Text>
             <View style={styles.badgesRow}>
               {pet.isDemo ? <Badge label="Demo" tone="info" /> : null}
-              <View style={styles.speciesPill}>
-                <Text style={styles.speciesPillText}>{pet.species}</Text>
-              </View>
+              <Text style={[styles.speciesText, { color: pastel.tint }]}>
+                {pet.species}
+              </Text>
             </View>
           </View>
           <Text style={styles.breed} numberOfLines={1}>
             {pet.breed}
           </Text>
-          <View style={styles.metaRow}>
-            <View style={styles.metaPill}>
-              <Ionicons
-                name="calendar-outline"
-                size={12}
-                color={Palette.charcoal}
-              />
-              <Text style={styles.metaText}>{ageLabel}</Text>
-            </View>
-            <View style={styles.metaPill}>
-              <Ionicons
-                name={
-                  pet.gender === 'Male'
-                    ? 'male-outline'
-                    : pet.gender === 'Female'
-                      ? 'female-outline'
-                      : 'help-circle-outline'
-                }
-                size={12}
-                color={Palette.charcoal}
-              />
-              <Text style={styles.metaText}>{pet.gender}</Text>
-            </View>
-            <View style={styles.metaPill}>
-              <Text style={styles.metaText}>{weightLabel}</Text>
-            </View>
-          </View>
+          <Text style={styles.metaSummary} numberOfLines={1}>
+            {ageLabel} • {pet.gender} • {weightLabel}
+          </Text>
         </View>
       </Pressable>
 
@@ -105,33 +83,33 @@ export function PetCard({
             {onEdit ? (
               <Pressable
                 onPress={onEdit}
-                hitSlop={6}
+                hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={`Edit ${pet.name}`}
-                style={styles.iconAction}
+                style={({ pressed }) => [styles.textAction, pressed && styles.pressed]}
               >
                 <Ionicons
                   name="create-outline"
                   size={15}
                   color={Palette.charcoal}
                 />
-                <Text style={styles.iconActionText}>Edit</Text>
+                <Text style={styles.textActionLabel}>Edit</Text>
               </Pressable>
             ) : null}
             {onDelete ? (
               <Pressable
                 onPress={onDelete}
-                hitSlop={6}
+                hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={`Delete ${pet.name}`}
-                style={styles.iconAction}
+                style={({ pressed }) => [styles.textAction, pressed && styles.pressed]}
               >
                 <Ionicons
                   name="trash-outline"
                   size={15}
                   color={Palette.danger}
                 />
-                <Text style={[styles.iconActionText, { color: Palette.danger }]}>
+                <Text style={[styles.textActionLabel, { color: Palette.danger }]}>
                   Delete
                 </Text>
               </Pressable>
@@ -144,11 +122,7 @@ export function PetCard({
             accessibilityLabel={`Health status for ${pet.name}`}
             style={({ pressed }) => [styles.healthTag, pressed && styles.pressed]}
           >
-            <Ionicons
-              name="shield-checkmark"
-              size={14}
-              color={pastel.tint}
-            />
+            <Ionicons name="shield-checkmark-outline" size={14} color={pastel.tint} />
             <Text style={[styles.healthText, { color: pastel.tint }]}>
               {typeof vaccineCount === 'number'
                 ? `${vaccineCount} saved vaccine${vaccineCount === 1 ? '' : 's'}`
@@ -159,12 +133,13 @@ export function PetCard({
 
         <Pressable
           onPress={onPress}
+          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`View ${pet.name}`}
-          style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.viewLink, pressed && styles.pressed]}
         >
-          <Text style={styles.actionText}>View</Text>
-          <Ionicons name="chevron-forward" size={14} color={Palette.white} />
+          <Text style={styles.viewLinkText}>Profile</Text>
+          <Ionicons name="arrow-forward" size={14} color={Palette.charcoal} />
         </Pressable>
       </View>
     </View>
@@ -173,17 +148,15 @@ export function PetCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Radius.xl,
+    borderRadius: Radius.lg,
     padding: Spacing.lg,
-    ...Shadows.card,
   },
   featuredCard: {
-    borderWidth: 1.5,
-    borderColor: 'rgba(233, 144, 0, 0.25)',
+    borderWidth: 1,
+    borderColor: 'rgba(233, 144, 0, 0.28)',
   },
   pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.85,
   },
   topRow: {
     flexDirection: 'row',
@@ -209,47 +182,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  speciesPill: {
-    backgroundColor: 'rgba(255,255,255,0.75)',
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
-  },
-  speciesPillText: {
+  speciesText: {
     ...Typography.micro,
-    color: Palette.charcoal,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   breed: {
     ...Typography.bodyMedium,
-    color: Palette.secondaryText,
-    marginTop: 2,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    marginTop: Spacing.xs + 2,
-    gap: 6,
-  },
-  metaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.72)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
-  },
-  metaText: {
-    ...Typography.caption,
     color: Palette.charcoal,
-    fontWeight: '600',
+    opacity: 0.82,
+    marginTop: 1,
+  },
+  metaSummary: {
+    ...Typography.caption,
+    color: Palette.secondaryText,
+    marginTop: 4,
   },
   footer: {
     marginTop: Spacing.md,
-    paddingTop: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(23,23,23,0.08)',
+    paddingTop: Spacing.sm + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(37, 37, 37, 0.12)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -258,18 +211,15 @@ const styles = StyleSheet.create({
   quickButtons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.lg,
   },
-  iconAction: {
+  textAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: Radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    paddingVertical: 4,
   },
-  iconActionText: {
+  textActionLabel: {
     ...Typography.caption,
     fontWeight: '700',
     color: Palette.charcoal,
@@ -284,18 +234,15 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     fontWeight: '700',
   },
-  actionRow: {
+  viewLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: Palette.charcoal,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
+    gap: 4,
+    paddingVertical: 4,
   },
-  actionText: {
+  viewLinkText: {
     ...Typography.caption,
     fontWeight: '700',
-    color: Palette.white,
+    color: Palette.charcoal,
   },
 });

@@ -24,7 +24,7 @@ export const MANUAL_AREA_PRESETS = [
 ] as const;
 
 export const SEARCH_RADIUS_OPTIONS_KM = [5, 10, 25, 50] as const;
-export const DEFAULT_SEARCH_RADIUS_KM = 25;
+export const DEFAULT_SEARCH_RADIUS_KM = 5;
 
 export const SERVICE_CATEGORIES: ServiceCategoryDefinition[] = [
   {

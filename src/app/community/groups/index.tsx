@@ -19,7 +19,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import {
   COMMUNITY_GROUP_CATEGORIES,
   filterCommunityGroups,
@@ -332,8 +332,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -364,12 +364,11 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     padding: Spacing.lg,
     gap: Spacing.sm,
-    ...Shadows.card,
   },
   cardTop: {
     flexDirection: 'row',
@@ -396,7 +395,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: Spacing.xl,
     gap: Spacing.md,
-    ...Shadows.card,
   },
   modalTitle: { ...Typography.sectionTitle, color: Palette.charcoal },
   modalSub: { ...Typography.caption, color: Palette.mutedText, fontWeight: '700' },
@@ -404,7 +402,7 @@ const styles = StyleSheet.create({
   topicChip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
     backgroundColor: Palette.background,

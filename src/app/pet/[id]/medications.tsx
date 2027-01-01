@@ -20,7 +20,7 @@ import { AppInput } from '@/components/common/AppInput';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import { Medication, MedicationFrequency } from '@/types';
 import {
@@ -513,15 +513,14 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   listGap: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 2,
   },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     padding: Spacing.lg,
     borderWidth: 1,
     borderColor: Palette.border,
-    ...Shadows.card,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -620,7 +619,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,

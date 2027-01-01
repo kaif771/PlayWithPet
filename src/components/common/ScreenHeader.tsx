@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   textCol: {
     flex: 1,
@@ -38,7 +38,8 @@ const styles = StyleSheet.create({
     color: Palette.charcoal,
   },
   subtitle: {
-    ...Typography.body,
+    ...Typography.caption,
+    fontSize: 13,
     color: Palette.mutedText,
     marginTop: 2,
   },

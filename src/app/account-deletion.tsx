@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  Alert,
   Linking,
   Pressable,
   ScrollView,
@@ -15,9 +14,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/common/AppButton';
 import { AppInput } from '@/components/common/AppInput';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { Palette, Pastels } from '@/constants/colors';
 import { LEGAL_CONFIG } from '@/config/legal';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import {
   ACCOUNT_DELETION_CONFIRMATION_WORD,
@@ -43,6 +43,7 @@ export default function AccountDeletionScreen() {
   const [deleting, setDeleting] = useState(false);
   const [stage, setStage] = useState<AccountDeletionStage | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [confirmDeleteVisible, setConfirmDeleteVisible] = useState(false);
 
   const canConfirm =
     Boolean(firebaseUser?.uid) &&
@@ -54,22 +55,14 @@ export default function AccountDeletionScreen() {
     setDeleting(true);
     setErrorMessage(null);
     try {
-      const result = await deleteUserAccount({
+      await deleteUserAccount({
         eraseLocalSqlite,
         onProgress: setStage,
       });
-      Alert.alert(
-        'Account Deleted',
-        `Your account and ${result.deletedCloudDocuments} synced record(s) have been permanently deleted.`,
-        [
-          {
-            text: 'OK',
-            onPress: () => router.replace('/(auth)/login'),
-          },
-        ]
-      );
+      setConfirmDeleteVisible(false);
       router.replace('/(auth)/login');
     } catch (error) {
+      setConfirmDeleteVisible(false);
       setErrorMessage(
         error instanceof Error
           ? error.message
@@ -82,18 +75,7 @@ export default function AccountDeletionScreen() {
 
   const handleDeletePress = () => {
     if (!canConfirm) return;
-    Alert.alert(
-      'Permanently Delete Account?',
-      'This action cannot be undone. Your account and all synced cloud data will be permanently deleted.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Forever',
-          style: 'destructive',
-          onPress: executeDeletion,
-        },
-      ]
-    );
+    setConfirmDeleteVisible(true);
   };
 
   const handleOpenExternalPage = async () => {
@@ -230,6 +212,21 @@ export default function AccountDeletionScreen() {
           />
         </View>
       </ScrollView>
+
+      <ConfirmModal
+        visible={confirmDeleteVisible}
+        title="Permanently Delete Account?"
+        message="This action cannot be undone. Your account and all synced cloud data will be permanently deleted."
+        iconName="trash-outline"
+        confirmLabel="Delete Forever"
+        cancelLabel="Cancel"
+        destructive
+        loading={deleting}
+        onCancel={() => {
+          if (!deleting) setConfirmDeleteVisible(false);
+        }}
+        onConfirm={executeDeletion}
+      />
     </SafeAreaView>
   );
 }
@@ -244,8 +241,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -264,13 +261,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
     backgroundColor: Palette.dangerSoft,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     padding: Spacing.lg,
   },
   warningIconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 42,
+    height: 42,
+    borderRadius: Radius.md,
     backgroundColor: Palette.white,
     alignItems: 'center',
     justifyContent: 'center',
@@ -279,12 +276,11 @@ const styles = StyleSheet.create({
   heroSub: { ...Typography.caption, color: Palette.charcoal, marginTop: 2 },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     padding: Spacing.lg,
     gap: Spacing.sm,
-    ...Shadows.card,
   },
   sectionTitle: { ...Typography.cardTitle, color: Palette.charcoal },
   bulletList: { gap: Spacing.xs },

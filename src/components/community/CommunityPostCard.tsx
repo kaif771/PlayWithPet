@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Badge } from '@/components/common/Badge';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { formatRelativeTime } from '@/services/communityCore';
 import type { FirestoreCommunityPost } from '@/types/community';
 
@@ -58,7 +58,7 @@ export function CommunityPostCard({
           <UserAvatar
             name={post.authorName}
             photoURL={post.authorPhotoURL}
-            size={40}
+            size={38}
           />
           <View style={styles.authorMeta}>
             <Text style={styles.authorName} numberOfLines={1}>
@@ -73,9 +73,9 @@ export function CommunityPostCard({
       </View>
 
       {post.petSummary ? (
-        <View style={styles.petPill}>
-          <Ionicons name="paw" size={13} color={Palette.primary} />
-          <Text style={styles.petPillText} numberOfLines={1}>
+        <View style={styles.petContextRow}>
+          <Ionicons name="paw" size={12} color={Palette.primaryDark} />
+          <Text style={styles.petContextText} numberOfLines={1}>
             {post.petSummary.petName}
             {post.petSummary.breed
               ? ` • ${post.petSummary.breed}`
@@ -89,10 +89,7 @@ export function CommunityPostCard({
         disabled={!onPressPost}
         accessibilityRole={onPressPost ? 'button' : undefined}
       >
-        <Text
-          style={styles.content}
-          numberOfLines={compact ? 5 : undefined}
-        >
+        <Text style={styles.content} numberOfLines={compact ? 5 : undefined}>
           {post.content}
         </Text>
       </Pressable>
@@ -101,19 +98,15 @@ export function CommunityPostCard({
         <View style={styles.leftActions}>
           <Pressable
             onPress={onToggleLike}
-            hitSlop={6}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={post.likedByMe ? 'Unlike post' : 'Like post'}
-            style={({ pressed }) => [
-              styles.actionBtn,
-              post.likedByMe && styles.actionBtnLiked,
-              pressed && styles.pressed,
-            ]}
+            style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
           >
             <Ionicons
               name={post.likedByMe ? 'heart' : 'heart-outline'}
               size={18}
-              color={post.likedByMe ? Palette.primary : Palette.secondaryText}
+              color={post.likedByMe ? Palette.primary : Palette.mutedText}
             />
             <Text
               style={[
@@ -127,7 +120,7 @@ export function CommunityPostCard({
 
           <Pressable
             onPress={onPressComments ?? onPressPost}
-            hitSlop={6}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Open post comments"
             style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
@@ -135,7 +128,7 @@ export function CommunityPostCard({
             <Ionicons
               name="chatbubble-outline"
               size={17}
-              color={Palette.secondaryText}
+              color={Palette.mutedText}
             />
             <Text style={styles.actionText}>{post.commentCount}</Text>
           </Pressable>
@@ -154,7 +147,7 @@ export function CommunityPostCard({
                 >
                   <Ionicons
                     name="create-outline"
-                    size={18}
+                    size={17}
                     color={Palette.info}
                   />
                 </Pressable>
@@ -169,8 +162,8 @@ export function CommunityPostCard({
                 >
                   <Ionicons
                     name="trash-outline"
-                    size={18}
-                    color={Palette.primaryDark}
+                    size={17}
+                    color={Palette.danger}
                   />
                 </Pressable>
               ) : null}
@@ -187,7 +180,7 @@ export function CommunityPostCard({
                 >
                   <Ionicons
                     name="flag-outline"
-                    size={17}
+                    size={16}
                     color={Palette.mutedText}
                   />
                 </Pressable>
@@ -202,7 +195,7 @@ export function CommunityPostCard({
                 >
                   <Ionicons
                     name="ban-outline"
-                    size={17}
+                    size={16}
                     color={Palette.mutedText}
                   />
                 </Pressable>
@@ -218,12 +211,11 @@ export function CommunityPostCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     padding: Spacing.lg,
     gap: Spacing.sm + 2,
-    ...Shadows.card,
   },
   headerRow: {
     flexDirection: 'row',
@@ -248,23 +240,19 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Palette.mutedText,
   },
-  petPill: {
+  petContextRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: 5,
-    backgroundColor: Palette.primarySoft,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: 4,
-    borderRadius: Radius.pill,
   },
-  petPillText: {
+  petContextText: {
     ...Typography.caption,
     color: Palette.primaryDark,
     fontWeight: '600',
   },
   content: {
     ...Typography.body,
+    fontSize: 14.5,
     color: Palette.charcoal,
     lineHeight: 21,
   },
@@ -272,35 +260,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: Spacing.xs,
-    borderTopWidth: 1,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Palette.border,
   },
   leftActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.lg,
   },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 7,
-    borderRadius: Radius.pill,
-    backgroundColor: Palette.background,
-    minHeight: 36,
-  },
-  actionBtnLiked: {
-    backgroundColor: Palette.primarySoft,
+    paddingVertical: 4,
+    minHeight: 32,
   },
   pressed: {
-    opacity: 0.78,
+    opacity: 0.72,
   },
   actionText: {
     ...Typography.caption,
     color: Palette.secondaryText,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   rightActions: {
     flexDirection: 'row',
@@ -308,9 +290,9 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   iconAction: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.md,
+    width: 34,
+    height: 34,
+    borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
