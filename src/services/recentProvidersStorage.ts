@@ -36,3 +36,11 @@ export async function recordRecentlyViewedProviderId(
   }
   return next;
 }
+
+export async function clearRecentlyViewedProviders(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(RECENT_PROVIDERS_KEY);
+  } catch {
+    // Non-blocking
+  }
+}

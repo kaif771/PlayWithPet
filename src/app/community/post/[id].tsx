@@ -3,7 +3,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/common/AppButton';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { EmptyState } from '@/components/common/EmptyState';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { CommunityPostCard } from '@/components/community/CommunityPostCard';
@@ -72,6 +72,15 @@ export default function PostDetailScreen() {
     authorUid: string | null;
     label: string;
   } | null>(null);
+  const [confirmDeletePost, setConfirmDeletePost] = useState(false);
+  const [deletingPost, setDeletingPost] = useState(false);
+  const [deleteCommentTarget, setDeleteCommentTarget] =
+    useState<FirestorePostComment | null>(null);
+  const [deletingComment, setDeletingComment] = useState(false);
+  const [errorDialog, setErrorDialog] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     if (!postId) {
@@ -117,10 +126,10 @@ export default function PostDetailScreen() {
       const res = await togglePostLike(post.id);
       setPost({ ...post, likedByMe: res.liked, likeCount: res.likeCount });
     } catch (error) {
-      Alert.alert(
-        'Error',
-        error instanceof Error ? error.message : 'Could not update like.'
-      );
+      setErrorDialog({
+        title: 'Error',
+        message: error instanceof Error ? error.message : 'Could not update like.',
+      });
     }
   };
 
@@ -140,10 +149,11 @@ export default function PostDetailScreen() {
       setDraftComment('');
       setReplyingTo(null);
     } catch (error) {
-      Alert.alert(
-        'Comment Failed',
-        error instanceof Error ? error.message : 'Unable to post comment.'
-      );
+      setErrorDialog({
+        title: 'Comment Failed',
+        message:
+          error instanceof Error ? error.message : 'Unable to post comment.',
+      });
     } finally {
       setSending(false);
     }
@@ -160,10 +170,11 @@ export default function PostDetailScreen() {
         )
       );
     } catch (error) {
-      Alert.alert(
-        'Error',
-        error instanceof Error ? error.message : 'Could not like comment.'
-      );
+      setErrorDialog({
+        title: 'Error',
+        message:
+          error instanceof Error ? error.message : 'Could not like comment.',
+      });
     }
   };
 
@@ -179,61 +190,63 @@ export default function PostDetailScreen() {
       );
       setEditingComment(null);
     } catch (error) {
-      Alert.alert(
-        'Update Failed',
-        error instanceof Error ? error.message : 'Please try again.'
-      );
+      setErrorDialog({
+        title: 'Update Failed',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
     } finally {
       setSavingEdit(false);
     }
   };
 
   const handleDeleteComment = (comment: FirestorePostComment) => {
-    Alert.alert('Delete Comment', 'Remove this comment permanently?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deletePostComment(comment);
-            setComments((prev) => prev.filter((c) => c.id !== comment.id));
-            setPost((prev) =>
-              prev
-                ? { ...prev, commentCount: Math.max(0, prev.commentCount - 1) }
-                : prev
-            );
-          } catch (error) {
-            Alert.alert(
-              'Delete Failed',
-              error instanceof Error ? error.message : 'Please try again.'
-            );
-          }
-        },
-      },
-    ]);
+    setDeleteCommentTarget(comment);
+  };
+
+  const handleConfirmDeleteComment = async () => {
+    if (!deleteCommentTarget || deletingComment) return;
+    setDeletingComment(true);
+    try {
+      await deletePostComment(deleteCommentTarget);
+      setComments((prev) => prev.filter((c) => c.id !== deleteCommentTarget.id));
+      setPost((prev) =>
+        prev
+          ? { ...prev, commentCount: Math.max(0, prev.commentCount - 1) }
+          : prev
+      );
+      setDeleteCommentTarget(null);
+    } catch (error) {
+      setDeleteCommentTarget(null);
+      setErrorDialog({
+        title: 'Delete Failed',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setDeletingComment(false);
+    }
   };
 
   const handleDeletePost = () => {
     if (!post) return;
-    Alert.alert('Delete Post', 'Delete this post permanently?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteCommunityPost(post.id);
-            router.back();
-          } catch (error) {
-            Alert.alert(
-              'Delete Failed',
-              error instanceof Error ? error.message : 'Please try again.'
-            );
-          }
-        },
-      },
-    ]);
+    setConfirmDeletePost(true);
+  };
+
+  const handleConfirmDeletePost = async () => {
+    if (!post || deletingPost) return;
+    setDeletingPost(true);
+    try {
+      await deleteCommunityPost(post.id);
+      setConfirmDeletePost(false);
+      router.back();
+    } catch (error) {
+      setConfirmDeletePost(false);
+      setErrorDialog({
+        title: 'Delete Failed',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setDeletingPost(false);
+    }
   };
 
   const renderCommentItem = (comment: FirestorePostComment, isReply = false) => {
@@ -532,6 +545,47 @@ export default function PostDetailScreen() {
         targetAuthorUid={reportTarget?.authorUid ?? null}
         targetLabel={reportTarget?.label}
         onClose={() => setReportTarget(null)}
+      />
+
+      <ConfirmModal
+        visible={confirmDeletePost}
+        title="Delete Post"
+        message="Delete this post permanently from PlayWithPet Community?"
+        iconName="trash-outline"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        loading={deletingPost}
+        onCancel={() => {
+          if (!deletingPost) setConfirmDeletePost(false);
+        }}
+        onConfirm={handleConfirmDeletePost}
+      />
+
+      <ConfirmModal
+        visible={Boolean(deleteCommentTarget)}
+        title="Delete Comment"
+        message="Remove this comment permanently?"
+        iconName="trash-outline"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        loading={deletingComment}
+        onCancel={() => {
+          if (!deletingComment) setDeleteCommentTarget(null);
+        }}
+        onConfirm={handleConfirmDeleteComment}
+      />
+
+      <ConfirmModal
+        visible={Boolean(errorDialog)}
+        title={errorDialog?.title ?? ''}
+        message={errorDialog?.message ?? ''}
+        iconName="alert-circle-outline"
+        confirmLabel="OK"
+        cancelLabel={null}
+        onCancel={() => setErrorDialog(null)}
+        onConfirm={() => setErrorDialog(null)}
       />
     </SafeAreaView>
   );

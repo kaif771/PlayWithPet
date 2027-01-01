@@ -20,7 +20,7 @@ import { AppInput } from '@/components/common/AppInput';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import { Vaccination, VaccinationStatus } from '@/types';
 import { formatDisplayDate, getTodayIsoDate } from '@/utils/dateUtils';
@@ -511,15 +511,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   listGap: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 2,
   },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     padding: Spacing.lg,
     borderWidth: 1,
     borderColor: Palette.border,
-    ...Shadows.card,
   },
   overdueCard: {
     borderColor: '#F5B8B8',

@@ -15,7 +15,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { AppInput } from '@/components/common/AppInput';
 import { PetAvatar } from '@/components/common/PetAvatar';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import {
   pickPetPhotoFromLibrary,
   takePetPhotoWithCamera,
@@ -392,18 +392,15 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: Spacing.xl,
     paddingBottom: Spacing.xxxl,
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   photoCard: {
-    backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Palette.border,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Palette.borderStrong,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md + 2,
-    ...Shadows.card,
   },
   photoActionsCol: {
     flex: 1,
@@ -416,7 +413,7 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Palette.mutedText,
     marginTop: 2,
-    marginBottom: Spacing.sm + 2,
+    marginBottom: Spacing.sm,
   },
   photoButtonsRow: {
     flexDirection: 'row',
@@ -425,23 +422,20 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   removePhotoBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.sm,
-    backgroundColor: Palette.primarySoft,
+    width: 38,
+    height: 38,
+    borderRadius: Radius.md,
+    backgroundColor: Palette.dangerSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   formCard: {
-    backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    ...Shadows.card,
+    paddingTop: Spacing.xs,
   },
   groupLabel: {
-    ...Typography.bodyMedium,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
     color: Palette.charcoal,
     marginBottom: Spacing.sm,
   },
@@ -449,13 +443,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.sm,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.md + 2,
   },
   chip: {
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.md + 2,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.pill,
-    backgroundColor: Palette.background,
+    borderRadius: Radius.md,
+    backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
   },

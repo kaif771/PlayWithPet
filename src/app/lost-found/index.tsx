@@ -19,7 +19,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import {
   ADOPTION_SPECIES_OPTIONS,
   attachDistancesToLostFoundReports,
@@ -516,8 +516,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -541,12 +541,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tabChip: {
-    paddingHorizontal: Spacing.md + 2,
-    height: 38,
+    paddingHorizontal: Spacing.md,
+    height: 36,
     justifyContent: 'center',
     alignItems: 'center',
     alignSelf: 'center',
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
@@ -558,11 +558,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Palette.border,
-    paddingHorizontal: Spacing.lg,
-    height: 48,
+    paddingHorizontal: Spacing.md + 2,
+    height: 46,
     gap: Spacing.sm,
   },
   searchInput: { flex: 1, ...Typography.body, color: Palette.charcoal },
@@ -573,7 +573,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
@@ -582,11 +582,11 @@ const styles = StyleSheet.create({
   toolText: { ...Typography.caption, color: Palette.charcoal, fontWeight: '600' },
   miniChip: {
     paddingHorizontal: Spacing.md,
-    height: 34,
+    height: 32,
     justifyContent: 'center',
     alignItems: 'center',
     alignSelf: 'center',
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm,
     backgroundColor: Palette.background,
     borderWidth: 1,
     borderColor: Palette.border,
@@ -598,12 +598,11 @@ const styles = StyleSheet.create({
   cardsGap: { gap: Spacing.md },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     padding: Spacing.lg,
     gap: 6,
-    ...Shadows.card,
   },
   badgeRow: { flexDirection: 'row', gap: 6 },
   title: { ...Typography.cardTitle, color: Palette.charcoal },
@@ -626,7 +625,7 @@ const styles = StyleSheet.create({
   presetChip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
     backgroundColor: Palette.background,

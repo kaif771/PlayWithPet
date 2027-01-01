@@ -40,9 +40,9 @@ export function Badge({ label, tone = 'neutral' }: BadgeProps) {
 const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.sm + 3,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.sm + 1,
+    paddingVertical: 3,
+    borderRadius: Radius.sm,
   },
   text: {
     ...Typography.micro,

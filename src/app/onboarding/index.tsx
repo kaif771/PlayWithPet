@@ -17,7 +17,7 @@ import { Image } from 'react-native';
 import { AppButton } from '@/components/common/AppButton';
 import { Palette, Pastels } from '@/constants/colors';
 import { PET_BUNDLED_IMAGES } from '@/constants/petAssets';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 
 interface OnboardingSlide {
@@ -218,16 +218,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Palette.white,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Palette.border,
+    paddingVertical: Spacing.xs,
   },
   brandChipText: {
-    ...Typography.caption,
-    fontWeight: '700',
+    ...Typography.bodyMedium,
+    fontWeight: '800',
     color: Palette.charcoal,
   },
   skipText: {
@@ -240,39 +235,38 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.xxl,
+    paddingHorizontal: Spacing.xl,
   },
   illustrationWrap: {
-    marginBottom: Spacing.xxxl,
+    marginBottom: Spacing.xxl,
     alignItems: 'center',
     justifyContent: 'center',
   },
   illustrationCircle: {
-    width: 176,
-    height: 176,
-    borderRadius: 88,
+    width: 184,
+    height: 184,
+    borderRadius: 92,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    ...Shadows.card,
   },
   floatingBadge: {
     position: 'absolute',
-    bottom: 8,
+    bottom: 6,
     right: 6,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 4,
+    borderWidth: 3,
     borderColor: Palette.background,
   },
   title: {
     ...Typography.heroTitle,
     color: Palette.charcoal,
     textAlign: 'center',
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm + 2,
   },
   description: {
     ...Typography.body,
@@ -280,25 +274,19 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: Palette.secondaryText,
     textAlign: 'center',
-    maxWidth: 330,
+    maxWidth: 320,
   },
   highlightsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: Spacing.sm,
-    marginTop: Spacing.xl,
+    gap: Spacing.lg,
+    marginTop: Spacing.lg,
   },
   highlightPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: Palette.white,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 3,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Palette.border,
+    gap: 5,
   },
   highlightLabel: {
     ...Typography.caption,

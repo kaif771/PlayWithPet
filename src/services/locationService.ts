@@ -2,6 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { Linking, Platform } from 'react-native';
 
+import {
+  DEFAULT_SEARCH_RADIUS_KM,
+  SEARCH_RADIUS_OPTIONS_KM,
+} from '@/services/serviceDiscoveryCore';
 import type {
   Coordinates,
   LocationPermissionState,
@@ -9,9 +13,43 @@ import type {
 } from '@/types/service';
 
 const MANUAL_AREA_STORAGE_KEY = '@playwithpet_manual_area_v1';
+const SEARCH_RADIUS_STORAGE_KEY = '@playwithpet_search_radius_v1';
 
 export const LOCATION_PERMISSION_RATIONALE =
   'PlayWithPet uses your approximate foreground location once when requested to sort nearby pet care providers and show distance. Background location and continuous tracking are never used.';
+
+export async function getSavedSearchRadiusKm(): Promise<number | null> {
+  try {
+    const raw = await AsyncStorage.getItem(SEARCH_RADIUS_STORAGE_KEY);
+    if (raw === null) return DEFAULT_SEARCH_RADIUS_KM;
+    if (raw === 'any') return null;
+    const parsed = Number(raw);
+    if (
+      SEARCH_RADIUS_OPTIONS_KM.includes(
+        parsed as (typeof SEARCH_RADIUS_OPTIONS_KM)[number]
+      )
+    ) {
+      return parsed;
+    }
+    return DEFAULT_SEARCH_RADIUS_KM;
+  } catch {
+    return DEFAULT_SEARCH_RADIUS_KM;
+  }
+}
+
+export async function saveSearchRadiusKm(
+  radiusKm: number | null
+): Promise<number | null> {
+  try {
+    await AsyncStorage.setItem(
+      SEARCH_RADIUS_STORAGE_KEY,
+      radiusKm === null ? 'any' : String(radiusKm)
+    );
+  } catch {
+    // Non-blocking
+  }
+  return radiusKm;
+}
 
 export async function getSavedManualArea(): Promise<string | null> {
   try {

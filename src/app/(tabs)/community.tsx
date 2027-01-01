@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,12 +13,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/common/AppButton';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { CommunityPostCard } from '@/components/community/CommunityPostCard';
 import { ReportModal } from '@/components/community/ReportModal';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import {
   COMMUNITY_POST_CATEGORIES,
@@ -76,6 +76,19 @@ export default function CommunityScreen() {
   const [reportTarget, setReportTarget] = useState<FirestoreCommunityPost | null>(
     null
   );
+  const [deleteTarget, setDeleteTarget] = useState<FirestoreCommunityPost | null>(
+    null
+  );
+  const [deletingPost, setDeletingPost] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [blockTarget, setBlockTarget] = useState<FirestoreCommunityPost | null>(
+    null
+  );
+  const [blockingUser, setBlockingUser] = useState(false);
+  const [errorDialog, setErrorDialog] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
 
   const loadFeed = useCallback(
     async (isRefresh = false) => {
@@ -143,10 +156,10 @@ export default function CommunityScreen() {
       setNextCursor(next.nextCursor);
       setHasMore(next.hasMore);
     } catch (error) {
-      Alert.alert(
-        'Could Not Load More',
-        error instanceof Error ? error.message : 'Please try again.'
-      );
+      setErrorDialog({
+        title: 'Could Not Load More',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
     } finally {
       setLoadingMore(false);
     }
@@ -192,64 +205,58 @@ export default function CommunityScreen() {
       setPosts((prev) =>
         prev.map((item) => (item.id === post.id ? post : item))
       );
-      Alert.alert(
-        'Like Failed',
-        error instanceof Error ? error.message : 'Please try again.'
-      );
+      setErrorDialog({
+        title: 'Like Failed',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
     }
   };
 
   const handleDeletePost = (post: FirestoreCommunityPost) => {
-    Alert.alert(
-      'Delete Post',
-      'Delete this post permanently from PlayWithPet Community?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteCommunityPost(post.id);
-              setPosts((prev) => prev.filter((item) => item.id !== post.id));
-            } catch (error) {
-              Alert.alert(
-                'Delete Failed',
-                error instanceof Error ? error.message : 'Please try again.'
-              );
-            }
-          },
-        },
-      ]
-    );
+    setDeleteError(null);
+    setDeleteTarget(post);
+  };
+
+  const handleConfirmDeletePost = async () => {
+    if (!deleteTarget || deletingPost) return;
+    setDeletingPost(true);
+    setDeleteError(null);
+    try {
+      await deleteCommunityPost(deleteTarget.id);
+      setPosts((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error ? error.message : 'Please try again.'
+      );
+    } finally {
+      setDeletingPost(false);
+    }
   };
 
   const handleBlockAuthor = (post: FirestoreCommunityPost) => {
-    Alert.alert(
-      `Block ${post.authorName}?`,
-      'Posts and comments from this member will be hidden from your community feeds.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Block User',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await blockUser({
-                blockedUid: post.authorUid,
-                blockedDisplayName: post.authorName,
-              });
-              setBlockedUids((prev) => new Set([...prev, post.authorUid]));
-            } catch (error) {
-              Alert.alert(
-                'Block Failed',
-                error instanceof Error ? error.message : 'Please try again.'
-              );
-            }
-          },
-        },
-      ]
-    );
+    setBlockTarget(post);
+  };
+
+  const handleConfirmBlockAuthor = async () => {
+    if (!blockTarget || blockingUser) return;
+    setBlockingUser(true);
+    try {
+      await blockUser({
+        blockedUid: blockTarget.authorUid,
+        blockedDisplayName: blockTarget.authorName,
+      });
+      setBlockedUids((prev) => new Set([...prev, blockTarget.authorUid]));
+      setBlockTarget(null);
+    } catch (error) {
+      setBlockTarget(null);
+      setErrorDialog({
+        title: 'Block Failed',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setBlockingUser(false);
+    }
   };
 
   return (
@@ -545,6 +552,48 @@ export default function CommunityScreen() {
         targetLabel="Post"
         onClose={() => setReportTarget(null)}
       />
+
+      <ConfirmModal
+        visible={Boolean(deleteTarget)}
+        title="Delete Post"
+        message="Delete this post permanently from PlayWithPet Community?"
+        iconName="trash-outline"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        destructive
+        loading={deletingPost}
+        errorMessage={deleteError}
+        onCancel={() => {
+          if (!deletingPost) setDeleteTarget(null);
+        }}
+        onConfirm={handleConfirmDeletePost}
+      />
+
+      <ConfirmModal
+        visible={Boolean(blockTarget)}
+        title={`Block ${blockTarget?.authorName ?? 'Member'}?`}
+        message="Posts and comments from this member will be hidden from your community feeds."
+        iconName="ban-outline"
+        confirmLabel="Block User"
+        cancelLabel="Cancel"
+        destructive
+        loading={blockingUser}
+        onCancel={() => {
+          if (!blockingUser) setBlockTarget(null);
+        }}
+        onConfirm={handleConfirmBlockAuthor}
+      />
+
+      <ConfirmModal
+        visible={Boolean(errorDialog)}
+        title={errorDialog?.title ?? ''}
+        message={errorDialog?.message ?? ''}
+        iconName="alert-circle-outline"
+        confirmLabel="OK"
+        cancelLabel={null}
+        onCancel={() => setErrorDialog(null)}
+        onConfirm={() => setErrorDialog(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -577,9 +626,9 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.border,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
-    height: 38,
+    height: 36,
     alignSelf: 'center',
   },
   hubBtnText: {
@@ -593,20 +642,19 @@ const styles = StyleSheet.create({
   modeBar: {
     flexDirection: 'row',
     backgroundColor: Palette.white,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Palette.border,
-    padding: 4,
+    padding: 3,
     marginBottom: Spacing.md,
     gap: 4,
-    ...Shadows.subtle,
   },
   modeBtn: {
     flex: 1,
-    minHeight: 38,
+    minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 1,
   },
   modeBtnActive: {
     backgroundColor: Palette.primary,
@@ -623,13 +671,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Palette.border,
-    paddingHorizontal: Spacing.lg,
-    height: 48,
+    paddingHorizontal: Spacing.md + 2,
+    height: 46,
     gap: Spacing.sm,
-    ...Shadows.subtle,
   },
   searchInput: {
     flex: 1,
@@ -642,12 +689,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   filterChip: {
-    paddingHorizontal: Spacing.md + 2,
-    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.sm + 2,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
-    height: 38,
+    height: 34,
     justifyContent: 'center',
     alignItems: 'center',
     alignSelf: 'center',

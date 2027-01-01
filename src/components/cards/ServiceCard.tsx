@@ -3,9 +3,8 @@ import { Image } from 'expo-image';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Badge } from '@/components/common/Badge';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import {
   formatDistanceLabel,
   getServiceCategoryDefinition,
@@ -70,22 +69,23 @@ export function ServiceCard({
               {provider.name}
             </Text>
             {hasGenuineRating && provider.reviewSummary ? (
-              <View style={styles.ratingPill}>
-                <Ionicons name="star" size={12} color={Palette.primary} />
+              <View style={styles.ratingRow}>
+                <Ionicons name="star" size={13} color={Palette.primary} />
                 <Text style={styles.ratingText}>
-                  {provider.reviewSummary.averageRating.toFixed(1)} (
-                  {provider.reviewSummary.reviewCount})
+                  {provider.reviewSummary.averageRating.toFixed(1)}
+                </Text>
+                <Text style={styles.reviewCountText}>
+                  ({provider.reviewSummary.reviewCount})
                 </Text>
               </View>
             ) : null}
           </View>
 
-          <View style={styles.badgeRow}>
-            <Badge label={provider.categoryLabel} tone="neutral" />
-            {distanceLabel ? (
-              <Badge label={distanceLabel} tone="info" />
-            ) : null}
-          </View>
+          <Text style={styles.categoryLine} numberOfLines={1}>
+            {provider.categoryLabel}
+            {distanceLabel ? ` • ${distanceLabel}` : ''}
+            {provider.featured ? ' • Featured' : ''}
+          </Text>
         </View>
       </View>
 
@@ -95,57 +95,52 @@ export function ServiceCard({
         </Text>
       ) : null}
 
-      <View style={styles.metaList}>
-        {locationText ? (
-          <View style={styles.metaRow}>
-            <Ionicons
-              name="location-outline"
-              size={14}
-              color={Palette.mutedText}
-            />
-            <Text style={styles.metaText} numberOfLines={1}>
-              {locationText}
-            </Text>
-          </View>
-        ) : null}
+      {locationText || provider.phone || provider.openingHours ? (
+        <View style={styles.metaList}>
+          {locationText ? (
+            <View style={styles.metaRow}>
+              <Ionicons
+                name="location-outline"
+                size={14}
+                color={Palette.mutedText}
+              />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {locationText}
+              </Text>
+            </View>
+          ) : null}
 
-        {provider.phone ? (
-          <View style={styles.metaRow}>
-            <Ionicons
-              name="call-outline"
-              size={14}
-              color={Palette.mutedText}
-            />
-            <Text style={styles.metaText} numberOfLines={1}>
-              {provider.phone}
-            </Text>
-          </View>
-        ) : null}
+          {provider.phone ? (
+            <View style={styles.metaRow}>
+              <Ionicons
+                name="call-outline"
+                size={14}
+                color={Palette.mutedText}
+              />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {provider.phone}
+              </Text>
+            </View>
+          ) : null}
 
-        {provider.openingHours ? (
-          <View style={styles.metaRow}>
-            <Ionicons
-              name="time-outline"
-              size={14}
-              color={Palette.mutedText}
-            />
-            <Text style={styles.metaText} numberOfLines={1}>
-              {provider.openingHours}
-            </Text>
-          </View>
-        ) : null}
-      </View>
+          {provider.openingHours ? (
+            <View style={styles.metaRow}>
+              <Ionicons
+                name="time-outline"
+                size={14}
+                color={Palette.mutedText}
+              />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {provider.openingHours}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={styles.footerRow}>
-        {provider.featured ? (
-          <Badge label="Featured" tone="accent" />
-        ) : (
-          <View />
-        )}
-        <View style={styles.viewDetailsRow}>
-          <Text style={styles.viewDetailsText}>View Details</Text>
-          <Ionicons name="chevron-forward" size={16} color={Palette.primary} />
-        </View>
+        <Text style={styles.viewDetailsText}>View provider details</Text>
+        <Ionicons name="arrow-forward" size={14} color={Palette.primaryDark} />
       </View>
     </Pressable>
   );
@@ -154,42 +149,38 @@ export function ServiceCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     padding: Spacing.lg,
     borderWidth: 1,
     borderColor: Palette.border,
-    minHeight: 112,
-    ...Shadows.card,
   },
   compactCard: {
-    padding: Spacing.md + 2,
+    width: 268,
+    marginRight: Spacing.md,
   },
   pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.88,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.md,
   },
   avatarImage: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    marginRight: Spacing.md,
-    backgroundColor: Palette.background,
+    width: 48,
+    height: 48,
+    borderRadius: Radius.md,
+    backgroundColor: Palette.creamSurface,
   },
   iconBox: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 48,
+    height: 48,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: Spacing.md,
   },
   titleCol: {
     flex: 1,
-    gap: Spacing.xs,
   },
   titleTop: {
     flexDirection: 'row',
@@ -199,26 +190,28 @@ const styles = StyleSheet.create({
   },
   name: {
     ...Typography.cardTitle,
+    fontSize: 16,
     color: Palette.charcoal,
     flex: 1,
   },
-  badgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs + 2,
-  },
-  ratingPill: {
+  ratingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: Palette.warningSoft,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
   },
   ratingText: {
-    ...Typography.micro,
-    color: '#9A5B0A',
+    ...Typography.caption,
+    fontWeight: '700',
+    color: Palette.charcoal,
+  },
+  reviewCountText: {
+    ...Typography.caption,
+    color: Palette.mutedText,
+  },
+  categoryLine: {
+    ...Typography.caption,
+    color: Palette.mutedText,
+    marginTop: 2,
   },
   description: {
     ...Typography.body,
@@ -227,7 +220,7 @@ const styles = StyleSheet.create({
   },
   metaList: {
     marginTop: Spacing.sm + 2,
-    gap: Spacing.xs,
+    gap: 5,
   },
   metaRow: {
     flexDirection: 'row',
@@ -236,27 +229,21 @@ const styles = StyleSheet.create({
   },
   metaText: {
     ...Typography.caption,
-    color: Palette.mutedText,
+    color: Palette.secondaryText,
     flex: 1,
   },
   footerRow: {
+    marginTop: Spacing.md,
+    paddingTop: Spacing.sm + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Palette.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: Spacing.md,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-  },
-  viewDetailsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    minHeight: 28,
   },
   viewDetailsText: {
     ...Typography.caption,
     fontWeight: '700',
-    color: Palette.primary,
+    color: Palette.primaryDark,
   },
 });

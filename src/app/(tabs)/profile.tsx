@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -16,11 +15,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { LEGAL_CONFIG } from '@/config/legal';
 import { Palette, Pastels } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import {
   checkForLatestGitHubUpdate,
@@ -41,8 +41,6 @@ export default function ProfileScreen() {
     authSubmitting,
     toggleNotifications,
     signOutAccount,
-    resetOnboarding,
-    restoreDemoPet,
   } = useApp();
 
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -52,6 +50,14 @@ export default function ProfileScreen() {
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [showInstallPermissionHelp, setShowInstallPermissionHelp] = useState(false);
+  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [infoDialog, setInfoDialog] = useState<{
+    title: string;
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
 
   const installedVersion = useMemo(() => getInstalledAppVersion(), []);
 
@@ -64,30 +70,32 @@ export default function ProfileScreen() {
       setUpdateResult(result);
 
       if (result.status === 'up_to_date') {
-        Alert.alert(
-          'PlayWithPet is Up to Date',
-          `You are running the latest published version (v${result.currentVersion}).`
-        );
+        setInfoDialog({
+          title: 'PlayWithPet is Up to Date',
+          message: `You are running the latest published version (v${result.currentVersion}).`,
+        });
         return;
       }
 
       if (result.status === 'no_apk_asset') {
-        Alert.alert(
-          `Release v${result.latestRelease.version} Found`,
-          'A newer release tag exists on GitHub, but no Android APK asset has been attached to it yet.'
-        );
+        setInfoDialog({
+          title: `Release v${result.latestRelease.version} Found`,
+          message:
+            'A newer release tag exists on GitHub, but no Android APK asset has been attached to it yet.',
+        });
         return;
       }
 
       setDownloadProgress(0);
       setUpdateModalVisible(true);
     } catch (error) {
-      Alert.alert(
-        'Update Check Failed',
-        error instanceof Error
-          ? error.message
-          : 'Could not check GitHub Releases right now.'
-      );
+      setInfoDialog({
+        title: 'Update Check Failed',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Could not check GitHub Releases right now.',
+      });
     } finally {
       setCheckingUpdate(false);
     }
@@ -142,71 +150,39 @@ export default function ProfileScreen() {
   }, [cloudSyncSummary]);
 
   const handleSettingsPress = () => {
-    Alert.alert(
-      'App Preferences',
-      'Your pet profiles, health records, vaccinations, medications, and appointments are saved privately on this device.',
-      [
-        { text: 'Close', style: 'cancel' },
-        {
-          text: 'Load Sample Pet (Bruno)',
-          onPress: async () => {
-            const added = await restoreDemoPet();
-            Alert.alert(
-              added ? 'Sample Pet Loaded' : 'Already Loaded',
-              added
-                ? 'Sample pet Bruno has been added to My Pets.'
-                : 'Sample pet Bruno is already in your pet list.'
-            );
-          },
-        },
-        {
-          text: 'Replay Intro Tour',
-          onPress: async () => {
-            await resetOnboarding();
-            router.replace('/onboarding');
-          },
-        },
-      ]
-    );
+    router.push('/settings');
   };
 
   const handleHelpPress = () => {
-    Alert.alert(
-      'Help & Support',
-      `PlayWithPet keeps your pet profiles and user-entered health records organized safely. Reminder alerts depend on device permissions and battery settings, and never replace veterinary guidance.\n\nSupport: ${LEGAL_CONFIG.supportEmail}`,
-      [
-        { text: 'Close', style: 'cancel' },
-        {
-          text: 'Privacy & Legal',
-          onPress: () => router.push('/legal'),
-        },
-      ]
-    );
+    setInfoDialog({
+      title: 'Help & Support',
+      message: `PlayWithPet keeps your pet profiles and user-entered health records organized safely. Reminder alerts depend on device permissions and battery settings, and never replace veterinary guidance.\n\nSupport: ${LEGAL_CONFIG.supportEmail}`,
+      actionLabel: 'Privacy & Legal',
+      onAction: () => {
+        setInfoDialog(null);
+        router.push('/legal');
+      },
+    });
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      'Log Out of PlayWithPet?',
-      'Your saved pet records, photos, appointments, and account profile stay safely preserved.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log Out',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await signOutAccount();
-              router.replace('/(auth)/login');
-            } catch {
-              Alert.alert(
-                'Sign Out Failed',
-                'Could not sign out cleanly. Please try again.'
-              );
-            }
-          },
-        },
-      ]
-    );
+    setLogoutError(null);
+    setLogoutModalVisible(true);
+  };
+
+  const handleConfirmLogout = async () => {
+    setLogoutError(null);
+    try {
+      await signOutAccount();
+      setLogoutModalVisible(false);
+      router.replace('/(auth)/login');
+    } catch (error) {
+      setLogoutError(
+        error instanceof Error
+          ? error.message
+          : 'Could not sign out cleanly. Please try again.'
+      );
+    }
   };
 
   return (
@@ -232,13 +208,14 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        <Text style={styles.groupHeading}>Pet Care &amp; Activity</Text>
         <View style={styles.menuCard}>
           <Pressable
             onPress={() => router.push('/(tabs)/pets')}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
             <View style={[styles.menuIcon, { backgroundColor: Pastels.lavender }]}>
-              <Ionicons name="paw" size={19} color="#5B2DC6" />
+              <Ionicons name="paw" size={18} color="#572CC0" />
             </View>
             <View style={styles.menuTextCol}>
               <Text style={styles.menuTitle}>My Pets</Text>
@@ -246,7 +223,7 @@ export default function ProfileScreen() {
                 {pets.length} {pets.length === 1 ? 'pet profile' : 'pet profiles'}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+            <Ionicons name="chevron-forward" size={17} color={Palette.mutedText} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -256,15 +233,15 @@ export default function ProfileScreen() {
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
             <View style={[styles.menuIcon, { backgroundColor: Pastels.peach }]}>
-              <Ionicons name="calendar-outline" size={19} color="#B9571B" />
+              <Ionicons name="calendar-outline" size={18} color="#B35318" />
             </View>
             <View style={styles.menuTextCol}>
               <Text style={styles.menuTitle}>My Service Bookings</Text>
               <Text style={styles.menuSubtitle}>
-                Upcoming & past local pet appointments
+                Upcoming &amp; past local pet appointments
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+            <Ionicons name="chevron-forward" size={17} color={Palette.mutedText} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -274,28 +251,29 @@ export default function ProfileScreen() {
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
             <View style={[styles.menuIcon, { backgroundColor: Pastels.softPink }]}>
-              <Ionicons name="heart-outline" size={19} color="#B83353" />
+              <Ionicons name="heart-outline" size={18} color="#B2304F" />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Adoption & Applications</Text>
+              <Text style={styles.menuTitle}>Adoption &amp; Applications</Text>
               <Text style={styles.menuSubtitle}>
-                Saved applications & rehoming listings
+                Saved applications &amp; rehoming listings
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+            <Ionicons name="chevron-forward" size={17} color={Palette.mutedText} />
           </Pressable>
+        </View>
 
-          <View style={styles.divider} />
-
+        <Text style={styles.groupHeading}>Data, Alerts &amp; Preferences</Text>
+        <View style={styles.menuCard}>
           <Pressable
             onPress={() => router.push('/cloud-backup')}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
             <View style={[styles.menuIcon, { backgroundColor: Pastels.skyBlue }]}>
-              <Ionicons name="cloud-upload-outline" size={19} color="#1E52C7" />
+              <Ionicons name="cloud-upload-outline" size={18} color="#1E52C7" />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Cloud Backup & Sync</Text>
+              <Text style={styles.menuTitle}>Cloud Backup &amp; Sync</Text>
               <Text style={styles.menuSubtitle}>{backupSubtitle}</Text>
             </View>
             {cloudSyncSummary && cloudSyncSummary.failedCount > 0 ? (
@@ -303,7 +281,7 @@ export default function ProfileScreen() {
             ) : cloudSyncSummary?.status === 'synced' ? (
               <Badge label="Synced" tone="success" />
             ) : null}
-            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+            <Ionicons name="chevron-forward" size={17} color={Palette.mutedText} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -313,10 +291,10 @@ export default function ProfileScreen() {
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
             <View style={[styles.menuIcon, { backgroundColor: Palette.accentSoft }]}>
-              <Ionicons name="notifications" size={19} color="#D97724" />
+              <Ionicons name="notifications-outline" size={18} color="#B35318" />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Notifications & Reminders</Text>
+              <Text style={styles.menuTitle}>Notifications &amp; Reminders</Text>
               <Text style={styles.menuSubtitle}>
                 {notificationsEnabled
                   ? notificationPermissionGranted
@@ -340,19 +318,20 @@ export default function ProfileScreen() {
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
             <View style={[styles.menuIcon, { backgroundColor: Palette.infoSoft }]}>
-              <Ionicons name="settings-outline" size={19} color={Palette.info} />
+              <Ionicons name="settings-outline" size={18} color={Palette.info} />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>App Preferences</Text>
+              <Text style={styles.menuTitle}>Settings &amp; Preferences</Text>
               <Text style={styles.menuSubtitle}>
-                Intro tour & sample pet controls
+                Service radius, alerts, tour &amp; app controls
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+            <Ionicons name="chevron-forward" size={17} color={Palette.mutedText} />
           </Pressable>
+        </View>
 
-          <View style={styles.divider} />
-
+        <Text style={styles.groupHeading}>Support, Legal &amp; Account</Text>
+        <View style={styles.menuCard}>
           <Pressable
             onPress={handleHelpPress}
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
@@ -360,17 +339,17 @@ export default function ProfileScreen() {
             <View style={[styles.menuIcon, { backgroundColor: Palette.successSoft }]}>
               <Ionicons
                 name="help-circle-outline"
-                size={20}
+                size={18}
                 color={Palette.success}
               />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Help & Support</Text>
+              <Text style={styles.menuTitle}>Help &amp; Support</Text>
               <Text style={styles.menuSubtitle}>
-                Care guides & support details
+                Care guides &amp; support details
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+            <Ionicons name="chevron-forward" size={17} color={Palette.mutedText} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -381,10 +360,10 @@ export default function ProfileScreen() {
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
             <View style={[styles.menuIcon, { backgroundColor: Palette.primarySoft }]}>
-              <Ionicons name="cloud-download-outline" size={19} color={Palette.primaryDark} />
+              <Ionicons name="cloud-download-outline" size={18} color={Palette.primaryDark} />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>About & App Updates</Text>
+              <Text style={styles.menuTitle}>About &amp; App Updates</Text>
               <Text style={styles.menuSubtitle}>
                 {checkingUpdate
                   ? 'Checking for updates...'
@@ -405,15 +384,15 @@ export default function ProfileScreen() {
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
             <View style={[styles.menuIcon, { backgroundColor: Pastels.mintGreen }]}>
-              <Ionicons name="shield-checkmark-outline" size={19} color={Palette.success} />
+              <Ionicons name="shield-checkmark-outline" size={18} color={Palette.success} />
             </View>
             <View style={styles.menuTextCol}>
-              <Text style={styles.menuTitle}>Privacy Policy, Terms & Rules</Text>
+              <Text style={styles.menuTitle}>Privacy Policy, Terms &amp; Rules</Text>
               <Text style={styles.menuSubtitle}>
-                Data usage, community safety & terms
+                Data usage, community safety &amp; terms
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+            <Ionicons name="chevron-forward" size={17} color={Palette.mutedText} />
           </Pressable>
 
           <View style={styles.divider} />
@@ -423,17 +402,17 @@ export default function ProfileScreen() {
             style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
           >
             <View style={[styles.menuIcon, { backgroundColor: Palette.dangerSoft }]}>
-              <Ionicons name="trash-outline" size={19} color={Palette.danger} />
+              <Ionicons name="trash-outline" size={18} color={Palette.danger} />
             </View>
             <View style={styles.menuTextCol}>
               <Text style={[styles.menuTitle, { color: Palette.danger }]}>
                 Delete Account
               </Text>
               <Text style={styles.menuSubtitle}>
-                Permanently remove your account & synced data
+                Permanently remove your account &amp; synced data
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
+            <Ionicons name="chevron-forward" size={17} color={Palette.mutedText} />
           </Pressable>
         </View>
 
@@ -459,7 +438,7 @@ export default function ProfileScreen() {
         />
 
         <Text style={styles.versionNote}>
-          PlayWithPet v{installedVersion} • {LEGAL_CONFIG.developerName}
+          PlayWithPet v{installedVersion}
         </Text>
       </ScrollView>
 
@@ -546,6 +525,39 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      <ConfirmModal
+        visible={logoutModalVisible}
+        title="Log Out of PlayWithPet?"
+        message="Your saved pet records, photos, appointments, and account profile stay safely preserved."
+        iconName="log-out-outline"
+        confirmLabel="Log Out"
+        cancelLabel="Cancel"
+        destructive
+        loading={authSubmitting}
+        errorMessage={logoutError}
+        onCancel={() => {
+          if (!authSubmitting) setLogoutModalVisible(false);
+        }}
+        onConfirm={handleConfirmLogout}
+      />
+
+      <ConfirmModal
+        visible={Boolean(infoDialog)}
+        title={infoDialog?.title ?? ''}
+        message={infoDialog?.message ?? ''}
+        iconName="information-circle-outline"
+        confirmLabel={infoDialog?.actionLabel ?? 'OK'}
+        cancelLabel={infoDialog?.actionLabel ? 'Close' : null}
+        onCancel={() => setInfoDialog(null)}
+        onConfirm={() => {
+          if (infoDialog?.onAction) {
+            infoDialog.onAction();
+          } else {
+            setInfoDialog(null);
+          }
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -564,12 +576,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
-    padding: Spacing.xl,
+    borderRadius: Radius.md + 2,
+    padding: Spacing.lg,
     borderWidth: 1,
     borderColor: Palette.border,
-    marginBottom: Spacing.xl,
-    ...Shadows.card,
+    marginBottom: Spacing.lg,
   },
   profileInfo: {
     flex: 1,
@@ -587,28 +598,36 @@ const styles = StyleSheet.create({
   badgeWrap: {
     marginTop: Spacing.sm,
   },
+  groupHeading: {
+    ...Typography.micro,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    color: Palette.mutedText,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.xs + 2,
+    marginLeft: Spacing.xs,
+  },
   menuCard: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     overflow: 'hidden',
-    ...Shadows.card,
   },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md + 2,
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: Spacing.md,
     gap: Spacing.md,
   },
   pressed: {
-    backgroundColor: Palette.background,
+    backgroundColor: Palette.creamSurface,
   },
   menuIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: Radius.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -625,9 +644,9 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   divider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: Palette.border,
-    marginLeft: 66,
+    marginLeft: 62,
   },
   logoutBtn: {
     marginTop: Spacing.md,
@@ -649,7 +668,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: Spacing.xl,
     gap: Spacing.md,
-    ...Shadows.card,
   },
   modalHeaderRow: {
     flexDirection: 'row',

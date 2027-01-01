@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { listMyServiceBookings } from '@/services/serviceBookingRepository';
 import { partitionBookings } from '@/services/serviceDiscoveryCore';
 import type { BookingStatus, ServiceBookingRequest } from '@/types';
@@ -266,23 +266,24 @@ const styles = StyleSheet.create({
   },
   tabRow: {
     flexDirection: 'row',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.xl,
+    backgroundColor: Palette.white,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    padding: 3,
+    gap: 4,
+    marginHorizontal: Spacing.xl,
     marginBottom: Spacing.md,
   },
   tabPill: {
     flex: 1,
-    minHeight: 40,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Palette.borderStrong,
-    backgroundColor: Palette.white,
+    minHeight: 36,
+    borderRadius: Radius.sm + 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabPillActive: {
     backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
   },
   tabText: {
     ...Typography.caption,
@@ -312,12 +313,11 @@ const styles = StyleSheet.create({
   },
   bookingCard: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     padding: Spacing.lg,
     gap: Spacing.xs + 2,
-    ...Shadows.card,
   },
   pressed: {
     opacity: 0.92,

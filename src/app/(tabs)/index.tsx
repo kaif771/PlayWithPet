@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
-  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -17,18 +16,17 @@ import { PetCard } from '@/components/cards/PetCard';
 import { ReminderCard } from '@/components/cards/ReminderCard';
 import { IconCircleButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
-import { EmptyState } from '@/components/common/EmptyState';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { Palette, Pastels } from '@/constants/colors';
 import { PET_BUNDLED_IMAGES } from '@/constants/petAssets';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 import { listAdoptionListingsPage } from '@/services/adoptionService';
 import { formatRelativeTime } from '@/services/communityCore';
 import { listCommunityPostsPage } from '@/services/communityFeedService';
+import type { Reminder } from '@/types';
 import type { AdoptionListing } from '@/types/adoption';
 import type { FirestoreCommunityPost } from '@/types/community';
-import type { Reminder } from '@/types';
 
 interface CategoryShowcaseItem {
   id: string;
@@ -77,11 +75,7 @@ export default function HomeDashboardScreen() {
     }, [firebaseUser?.uid])
   );
 
-  const featuredPet =
-    pets.find((p) => !p.isDemo) ??
-    pets.find((p) => p.id === 'pet-bruno-demo') ??
-    pets[0] ??
-    null;
+  const featuredPet = pets.find((p) => !p.isDemo) ?? null;
 
   const pendingReminderCount = reminders.filter((r) => !r.completed).length;
   const firstName =
@@ -93,7 +87,7 @@ export default function HomeDashboardScreen() {
       label: 'Dogs',
       bg: Pastels.lavender,
       image: 'dog',
-      tint: '#5B2DC6',
+      tint: '#572CC0',
       onPress: () => router.push('/adoption'),
     },
     {
@@ -101,7 +95,7 @@ export default function HomeDashboardScreen() {
       label: 'Cats',
       bg: Pastels.softPink,
       image: 'cat',
-      tint: '#B83353',
+      tint: '#B2304F',
       onPress: () => router.push('/adoption'),
     },
     {
@@ -109,7 +103,7 @@ export default function HomeDashboardScreen() {
       label: 'Small Pets',
       bg: Pastels.mintGreen,
       image: 'smallPets',
-      tint: '#256D29',
+      tint: '#246A28',
       onPress: () => router.push('/adoption'),
     },
     {
@@ -125,7 +119,7 @@ export default function HomeDashboardScreen() {
       label: 'Lost & Found',
       bg: Pastels.peach,
       icon: 'megaphone-outline',
-      tint: '#B9571B',
+      tint: '#B35318',
       onPress: () => router.push('/lost-found'),
     },
     {
@@ -149,7 +143,11 @@ export default function HomeDashboardScreen() {
       router.push('/adoption');
     } else if (lower.includes('lost') || lower.includes('found')) {
       router.push('/lost-found');
-    } else if (lower.includes('vet') || lower.includes('groom') || lower.includes('service')) {
+    } else if (
+      lower.includes('vet') ||
+      lower.includes('groom') ||
+      lower.includes('service')
+    ) {
       router.push('/(tabs)/services');
     } else {
       router.push('/(tabs)/community');
@@ -183,11 +181,11 @@ export default function HomeDashboardScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Pawlio-inspired Top Header */}
+        {/* Header */}
         <View style={styles.header}>
           <View style={styles.brandGroup}>
             <View style={styles.brandLogoCircle}>
-              <Ionicons name="paw" size={20} color={Palette.white} />
+              <Ionicons name="paw" size={18} color={Palette.white} />
             </View>
             <View style={styles.brandTextCol}>
               <Text style={styles.brandName}>PlayWithPet</Text>
@@ -213,111 +211,155 @@ export default function HomeDashboardScreen() {
               <UserAvatar
                 name={user?.fullName ?? 'Pet Parent'}
                 photoURL={user?.photoURL}
-                size={42}
+                size={40}
               />
             </Pressable>
           </View>
         </View>
 
-        {/* Rounded White Search Bar + Orange Filter Button */}
-        <View style={styles.searchRow}>
-          <View style={styles.searchBar}>
-            <Ionicons name="search-outline" size={18} color={Palette.mutedText} />
-            <TextInput
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              onSubmitEditing={handleSearchSubmit}
-              returnKeyType="search"
-              placeholder="Search vets, adoption, community..."
-              placeholderTextColor={Palette.mutedText}
-              style={styles.searchInput}
-            />
-            {searchQuery ? (
-              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={Palette.mutedText} />
-              </Pressable>
-            ) : null}
-          </View>
+        {/* Search Bar */}
+        <View style={styles.searchBar}>
+          <Ionicons name="search-outline" size={18} color={Palette.mutedText} />
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={handleSearchSubmit}
+            returnKeyType="search"
+            placeholder="Search vets, adoption, community..."
+            placeholderTextColor={Palette.mutedText}
+            style={styles.searchInput}
+          />
+          {searchQuery ? (
+            <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={18} color={Palette.mutedText} />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={handleSearchSubmit}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Explore pet services and filters"
+              style={styles.searchGoBtn}
+            >
+              <Ionicons name="arrow-forward" size={16} color={Palette.white} />
+            </Pressable>
+          )}
+        </View>
 
-          <Pressable
-            onPress={handleSearchSubmit}
-            accessibilityRole="button"
-            accessibilityLabel="Explore pet services and filters"
-            style={({ pressed }) => [
-              styles.orangeFilterBtn,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Ionicons name="options-outline" size={20} color={Palette.white} />
+        {/* Primary Focus: My Pets */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>My Pets</Text>
+          <Pressable onPress={() => router.push('/(tabs)/pets')} hitSlop={8}>
+            <Text style={styles.seeAll}>
+              {pets.length > 0 ? `See All (${pets.length})` : 'Manage'}
+            </Text>
           </Pressable>
         </View>
 
-        {/* Signature Golden Orange Promotional Hero Banner */}
-        <View style={styles.heroBanner}>
-          <Ionicons
-            name="paw"
-            size={64}
-            color="rgba(255,255,255,0.14)"
-            style={styles.bgPawTopLeft}
+        {featuredPet ? (
+          <PetCard
+            pet={featuredPet}
+            variant="featured"
+            vaccineCount={
+              vaccinations.filter((v) => v.petId === featuredPet.id).length
+            }
+            onPress={() =>
+              router.push({
+                pathname: '/pet/[id]',
+                params: { id: featuredPet.id },
+              })
+            }
           />
-          <Ionicons
-            name="paw"
-            size={42}
-            color="rgba(255,255,255,0.14)"
-            style={styles.bgPawBottom}
-          />
-
-          <View style={styles.heroTextCol}>
-            <View style={styles.heroTag}>
-              <Text style={styles.heroTagText}>All-in-One Pet Hub</Text>
+        ) : (
+          <View style={styles.welcomeStrip}>
+            <Image
+              source={PET_BUNDLED_IMAGES.hero}
+              style={styles.welcomePhoto}
+              resizeMode="cover"
+              accessibilityLabel="PlayWithPet companion photo"
+            />
+            <View style={styles.welcomeCol}>
+              <Text style={styles.welcomeTitle}>Add your first pet</Text>
+              <Text style={styles.welcomeCopy}>
+                Track vaccines, vet visits, and care reminders offline.
+              </Text>
+              <Pressable
+                onPress={() => router.push('/pet/add')}
+                style={({ pressed }) => [
+                  styles.welcomeAction,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons name="add" size={16} color={Palette.white} />
+                <Text style={styles.welcomeActionText}>Add Pet</Text>
+              </Pressable>
             </View>
-            <Text style={styles.heroHeadline}>
-              Care, Friends & Trusted Local Help
-            </Text>
-            <Text style={styles.heroCopy}>
-              Track vaccines offline, explore local vets, adopt safely & connect with pet parents.
-            </Text>
+          </View>
+        )}
+
+        {/* Compact Quick Actions Strip */}
+        <View style={styles.quickStrip}>
+          {[
+            {
+              id: 'add-pet',
+              label: 'Add Pet',
+              icon: 'add-circle-outline' as const,
+              bg: Pastels.lavender,
+              tint: '#572CC0',
+              onPress: () => router.push('/pet/add'),
+            },
+            {
+              id: 'services',
+              label: 'Vets',
+              icon: 'medkit-outline' as const,
+              bg: Pastels.skyBlue,
+              tint: '#1E52C7',
+              onPress: () => router.push('/(tabs)/services'),
+            },
+            {
+              id: 'adopt',
+              label: 'Adopt',
+              icon: 'heart-outline' as const,
+              bg: Pastels.softPink,
+              tint: '#B2304F',
+              onPress: () => router.push('/adoption'),
+            },
+            {
+              id: 'lost-found',
+              label: 'Lost/Found',
+              icon: 'megaphone-outline' as const,
+              bg: Pastels.peach,
+              tint: '#B35318',
+              onPress: () => router.push('/lost-found'),
+            },
+          ].map((item) => (
             <Pressable
-              onPress={() =>
-                featuredPet
-                  ? router.push({
-                      pathname: '/pet/[id]',
-                      params: { id: featuredPet.id },
-                    })
-                  : router.push('/pet/add')
-              }
+              key={item.id}
+              onPress={item.onPress}
+              accessibilityRole="button"
               style={({ pressed }) => [
-                styles.heroCta,
+                styles.quickActionItem,
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.heroCtaText}>
-                {featuredPet ? `View ${featuredPet.name}` : 'Add Your Pet'}
+              <View style={[styles.quickIconSquare, { backgroundColor: item.bg }]}>
+                <Ionicons name={item.icon} size={20} color={item.tint} />
+              </View>
+              <Text style={styles.quickActionLabel} numberOfLines={1}>
+                {item.label}
               </Text>
-              <Ionicons
-                name="arrow-forward"
-                size={15}
-                color={Palette.charcoal}
-              />
             </Pressable>
-          </View>
-
-          <Image
-            source={PET_BUNDLED_IMAGES.hero}
-            style={styles.heroImage}
-            resizeMode="cover"
-            accessibilityLabel="Friendly puppy and kitten"
-          />
+          ))}
         </View>
 
-        {/* Horizontal Categories */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Explore Categories</Text>
+        {/* Explore Categories */}
+        <View style={[styles.sectionHeader, styles.sectionSpace]}>
+          <Text style={styles.sectionTitle}>Explore</Text>
           <Pressable
             onPress={() => router.push('/(tabs)/services')}
             hitSlop={8}
           >
-            <Text style={styles.seeAll}>See All</Text>
+            <Text style={styles.seeAll}>All Services</Text>
           </Pressable>
         </View>
 
@@ -347,7 +389,7 @@ export default function HomeDashboardScreen() {
                 ) : (
                   <Ionicons
                     name={cat.icon ?? 'paw'}
-                    size={26}
+                    size={22}
                     color={cat.tint}
                   />
                 )}
@@ -359,114 +401,27 @@ export default function HomeDashboardScreen() {
           ))}
         </ScrollView>
 
-        {/* My Pets Summary */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>My Pets</Text>
-          <Pressable onPress={() => router.push('/(tabs)/pets')} hitSlop={8}>
-            <Text style={styles.seeAll}>
-              See All ({pets.length})
-            </Text>
-          </Pressable>
-        </View>
-
-        {featuredPet ? (
-          <PetCard
-            pet={featuredPet}
-            variant="featured"
-            vaccineCount={
-              vaccinations.filter((v) => v.petId === featuredPet.id).length
-            }
-            onPress={() =>
-              router.push({
-                pathname: '/pet/[id]',
-                params: { id: featuredPet.id },
-              })
-            }
-          />
-        ) : (
-          <EmptyState
-            iconName="paw-outline"
-            title="Add Your First Pet"
-            description="Store pet details, vaccination logs, medications, and reminders offline in SQLite."
-            actionLabel="Add Pet"
-            onAction={() => router.push('/pet/add')}
-          />
-        )}
-
-        {/* Quick Care & Discovery Strip */}
-        <View style={[styles.sectionHeader, styles.sectionSpace]}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-        </View>
-        <View style={styles.quickGrid}>
-          {[
-            {
-              id: 'add-pet',
-              label: 'Add Pet',
-              icon: 'add-circle-outline' as const,
-              bg: Pastels.lavender,
-              tint: '#5B2DC6',
-              onPress: () => router.push('/pet/add'),
-            },
-            {
-              id: 'services',
-              label: 'Local Vets',
-              icon: 'medkit-outline' as const,
-              bg: Pastels.skyBlue,
-              tint: '#1E52C7',
-              onPress: () => router.push('/(tabs)/services'),
-            },
-            {
-              id: 'adopt',
-              label: 'Adopt Pets',
-              icon: 'heart-outline' as const,
-              bg: Pastels.softPink,
-              tint: '#B83353',
-              onPress: () => router.push('/adoption'),
-            },
-            {
-              id: 'lost-found',
-              label: 'Lost & Found',
-              icon: 'megaphone-outline' as const,
-              bg: Pastels.peach,
-              tint: '#B9571B',
-              onPress: () => router.push('/lost-found'),
-            },
-          ].map((item) => (
-            <Pressable
-              key={item.id}
-              onPress={item.onPress}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.quickPillCard,
-                { backgroundColor: item.bg },
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.quickIconCircle}>
-                <Ionicons name={item.icon} size={20} color={item.tint} />
-              </View>
-              <Text style={styles.quickLabel} numberOfLines={1}>
-                {item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
         {/* Upcoming Care & Reminders */}
         <View style={[styles.sectionHeader, styles.sectionSpace]}>
           <Text style={styles.sectionTitle}>Care Reminders</Text>
-          <Text style={styles.hintText}>Tap check to complete</Text>
+          {reminders.length > 0 ? (
+            <Text style={styles.hintText}>Tap check to complete</Text>
+          ) : (
+            <Pressable onPress={() => router.push('/notifications')} hitSlop={8}>
+              <Text style={styles.seeAll}>Alerts</Text>
+            </Pressable>
+          )}
         </View>
 
         {reminders.length === 0 ? (
-          <View style={styles.softNoticeCard}>
+          <View style={styles.flatEmptyRow}>
             <Ionicons
               name="checkmark-circle-outline"
-              size={20}
+              size={18}
               color={Palette.success}
             />
-            <Text style={styles.softNoticeText}>
-              No due vaccinations, active medications, or upcoming vet appointments right now.
+            <Text style={styles.flatEmptyText}>
+              No due vaccinations, active medications, or upcoming vet appointments.
             </Text>
           </View>
         ) : (
@@ -513,25 +468,25 @@ export default function HomeDashboardScreen() {
           <Pressable
             onPress={() => router.push('/(tabs)/community')}
             style={({ pressed }) => [
-              styles.pastelFeatureCard,
-              { backgroundColor: Pastels.lightCyan },
+              styles.listActionRow,
               pressed && styles.pressed,
             ]}
           >
-            <View style={{ flex: 1, gap: 4 }}>
-              <Badge label="Live Community" tone="info" />
-              <Text style={styles.pastelFeatureTitle}>
-                Connect With Pet Parents Nearby
-              </Text>
-              <Text style={styles.pastelFeatureSub}>
-                Share tips, join topic groups like Dog Owners or Cat Lovers, and ask care questions.
+            <View
+              style={[
+                styles.listActionIcon,
+                { backgroundColor: Pastels.lightCyan },
+              ]}
+            >
+              <Ionicons name="people-outline" size={18} color="#0D687E" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.listActionTitle}>Connect with pet parents</Text>
+              <Text style={styles.listActionSub}>
+                Share tips, join groups, or ask care questions.
               </Text>
             </View>
-            <Ionicons
-              name="arrow-forward-circle"
-              size={30}
-              color={Palette.charcoal}
-            />
+            <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
           </Pressable>
         ) : (
           <ScrollView
@@ -540,56 +495,49 @@ export default function HomeDashboardScreen() {
             style={styles.horizontalScroll}
             contentContainerStyle={styles.horizontalCardsRow}
           >
-            {recentPosts.map((post, idx) => {
-              const cardBg =
-                idx % 3 === 0
-                  ? Pastels.lavender
-                  : idx % 3 === 1
-                    ? Pastels.peach
-                    : Pastels.mintGreen;
-              return (
-                <Pressable
-                  key={post.id}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/community/post/[id]',
-                      params: { id: post.id },
-                    })
-                  }
-                  style={[styles.highlightCard, { backgroundColor: cardBg }]}
-                >
-                  <View style={styles.highlightTop}>
-                    <UserAvatar
-                      name={post.authorName}
-                      photoURL={post.authorPhotoURL}
-                      size={32}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.highlightAuthor} numberOfLines={1}>
-                        {post.authorName}
-                      </Text>
-                      <Text style={styles.highlightTime}>
-                        {formatRelativeTime(post.createdAt)}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.highlightBody} numberOfLines={3}>
-                    {post.content}
-                  </Text>
-                  <View style={styles.highlightStats}>
-                    <Text style={styles.highlightStatText}>
-                      {post.likeCount} likes • {post.commentCount} comments
+            {recentPosts.map((post) => (
+              <Pressable
+                key={post.id}
+                onPress={() =>
+                  router.push({
+                    pathname: '/community/post/[id]',
+                    params: { id: post.id },
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.editorialStripCard,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.highlightTop}>
+                  <UserAvatar
+                    name={post.authorName}
+                    photoURL={post.authorPhotoURL}
+                    size={30}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.highlightAuthor} numberOfLines={1}>
+                      {post.authorName}
+                    </Text>
+                    <Text style={styles.highlightTime}>
+                      {formatRelativeTime(post.createdAt)}
                     </Text>
                   </View>
-                </Pressable>
-              );
-            })}
+                </View>
+                <Text style={styles.highlightBody} numberOfLines={3}>
+                  {post.content}
+                </Text>
+                <Text style={styles.highlightStatText}>
+                  {post.likeCount} likes • {post.commentCount} comments
+                </Text>
+              </Pressable>
+            ))}
           </ScrollView>
         )}
 
         {/* Adoption & Lost/Found Highlight Strip */}
         <View style={[styles.sectionHeader, styles.sectionSpace]}>
-          <Text style={styles.sectionTitle}>Adoption & Pet Safety</Text>
+          <Text style={styles.sectionTitle}>Adoption &amp; Pet Safety</Text>
           <Pressable onPress={() => router.push('/adoption')} hitSlop={8}>
             <Text style={styles.seeAll}>Explore</Text>
           </Pressable>
@@ -602,7 +550,7 @@ export default function HomeDashboardScreen() {
             style={styles.horizontalScroll}
             contentContainerStyle={styles.horizontalCardsRow}
           >
-            {recentAdoptions.map((listing, idx) => (
+            {recentAdoptions.map((listing) => (
               <Pressable
                 key={listing.id}
                 onPress={() =>
@@ -611,12 +559,9 @@ export default function HomeDashboardScreen() {
                     params: { id: listing.id },
                   })
                 }
-                style={[
-                  styles.highlightCard,
-                  {
-                    backgroundColor:
-                      idx % 2 === 0 ? Pastels.softPink : Pastels.skyBlue,
-                  },
+                style={({ pressed }) => [
+                  styles.editorialStripCard,
+                  pressed && styles.pressed,
                 ]}
               >
                 <Badge label={`${listing.species} • Adoption`} tone="primary" />
@@ -630,22 +575,50 @@ export default function HomeDashboardScreen() {
             ))}
           </ScrollView>
         ) : (
-          <View style={styles.twoTileRow}>
+          <View style={styles.dividedListGroup}>
             <Pressable
               onPress={() => router.push('/adoption')}
-              style={[styles.halfTile, { backgroundColor: Pastels.softPink }]}
+              style={({ pressed }) => [
+                styles.dividedRow,
+                pressed && styles.pressed,
+              ]}
             >
-              <Ionicons name="heart" size={22} color="#B83353" />
-              <Text style={styles.halfTileTitle}>Adopt a Pet</Text>
-              <Text style={styles.halfTileSub}>Verified listings & applications</Text>
+              <View
+                style={[
+                  styles.listActionIcon,
+                  { backgroundColor: Pastels.softPink },
+                ]}
+              >
+                <Ionicons name="heart-outline" size={18} color="#B2304F" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.listActionTitle}>Adopt a Pet</Text>
+                <Text style={styles.listActionSub}>
+                  Browse verified listings &amp; submit applications
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
             </Pressable>
+            <View style={styles.hairlineDivider} />
             <Pressable
               onPress={() => router.push('/lost-found')}
-              style={[styles.halfTile, { backgroundColor: Pastels.peach }]}
+              style={({ pressed }) => [
+                styles.dividedRow,
+                pressed && styles.pressed,
+              ]}
             >
-              <Ionicons name="megaphone" size={22} color="#B9571B" />
-              <Text style={styles.halfTileTitle}>Lost & Found</Text>
-              <Text style={styles.halfTileSub}>Report or help reunite pets</Text>
+              <View
+                style={[styles.listActionIcon, { backgroundColor: Pastels.peach }]}
+              >
+                <Ionicons name="megaphone-outline" size={18} color="#B35318" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.listActionTitle}>Lost &amp; Found Pets</Text>
+                <Text style={styles.listActionSub}>
+                  Report or help reunite pets nearby
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Palette.mutedText} />
             </Pressable>
           </View>
         )}
@@ -661,14 +634,14 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.sm + 2,
+    paddingTop: Spacing.sm,
     paddingBottom: Spacing.xxl,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   brandGroup: {
     flexDirection: 'row',
@@ -677,13 +650,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   brandLogoCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: Palette.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadows.subtle,
   },
   brandTextCol: {
     flex: 1,
@@ -704,116 +676,106 @@ const styles = StyleSheet.create({
   },
   avatarBtn: {
     borderRadius: 21,
-    borderWidth: 2,
-    borderColor: Palette.white,
-    ...Shadows.subtle,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm + 2,
-    marginBottom: Spacing.lg,
   },
   searchBar: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.lg,
-    height: 50,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    paddingLeft: Spacing.md + 2,
+    paddingRight: Spacing.sm,
+    height: 46,
     gap: Spacing.sm,
-    ...Shadows.subtle,
+    marginBottom: Spacing.lg,
   },
   searchInput: {
     flex: 1,
     ...Typography.body,
     color: Palette.charcoal,
   },
-  orangeFilterBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+  searchGoBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     backgroundColor: Palette.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadows.card,
   },
-  heroBanner: {
-    backgroundColor: Palette.primary,
-    borderRadius: Radius.xl,
-    padding: Spacing.lg,
+  welcomeStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    overflow: 'hidden',
-    marginBottom: Spacing.xl,
-    minHeight: 162,
-    ...Shadows.card,
-  },
-  bgPawTopLeft: {
-    position: 'absolute',
-    top: -10,
-    left: -10,
-    transform: [{ rotate: '-20deg' }],
-  },
-  bgPawBottom: {
-    position: 'absolute',
-    bottom: -8,
-    left: '40%',
-    transform: [{ rotate: '18deg' }],
-  },
-  heroTextCol: {
-    flex: 1,
-    paddingRight: Spacing.sm,
-    gap: 6,
-    zIndex: 1,
-  },
-  heroTag: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
-  },
-  heroTagText: {
-    ...Typography.micro,
-    color: Palette.white,
-  },
-  heroHeadline: {
-    ...Typography.sectionTitle,
-    color: Palette.white,
-    fontWeight: '800',
-  },
-  heroCopy: {
-    ...Typography.caption,
-    color: 'rgba(255,255,255,0.92)',
-  },
-  heroCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
     backgroundColor: Palette.white,
-    paddingHorizontal: Spacing.md + 2,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.pill,
-    marginTop: 4,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    padding: Spacing.md + 2,
+    gap: Spacing.md,
   },
-  heroCtaText: {
-    ...Typography.caption,
-    fontWeight: '800',
+  welcomePhoto: {
+    width: 82,
+    height: 82,
+    borderRadius: Radius.md,
+  },
+  welcomeCol: {
+    flex: 1,
+    gap: 4,
+  },
+  welcomeTitle: {
+    ...Typography.cardTitle,
+    fontSize: 16,
     color: Palette.charcoal,
   },
-  heroImage: {
-    width: 118,
-    height: 132,
-    borderRadius: Radius.lg,
+  welcomeCopy: {
+    ...Typography.caption,
+    color: Palette.mutedText,
+  },
+  welcomeAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    backgroundColor: Palette.primary,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 7,
+    borderRadius: Radius.sm + 2,
+    marginTop: 4,
+  },
+  welcomeActionText: {
+    ...Typography.caption,
+    fontWeight: '700',
+    color: Palette.white,
+  },
+  quickStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: Spacing.lg,
+    paddingVertical: Spacing.sm,
+  },
+  quickActionItem: {
+    alignItems: 'center',
+    flex: 1,
+    gap: 6,
+  },
+  quickIconSquare: {
+    width: 46,
+    height: 46,
+    borderRadius: Radius.md + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickActionLabel: {
+    ...Typography.caption,
+    fontWeight: '600',
+    color: Palette.charcoal,
+    textAlign: 'center',
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm + 2,
   },
   sectionSpace: {
     marginTop: Spacing.xl,
@@ -823,7 +785,9 @@ const styles = StyleSheet.create({
     color: Palette.charcoal,
   },
   seeAll: {
-    ...Typography.bodyMedium,
+    ...Typography.caption,
+    fontSize: 13,
+    fontWeight: '700',
     color: Palette.primaryDark,
   },
   hintText: {
@@ -831,81 +795,45 @@ const styles = StyleSheet.create({
     color: Palette.mutedText,
   },
   categoriesRow: {
-    gap: Spacing.md + 2,
-    paddingBottom: Spacing.md,
-    marginBottom: Spacing.sm,
+    gap: Spacing.md,
+    paddingBottom: Spacing.xs,
   },
   categoryItem: {
     alignItems: 'center',
-    width: 74,
+    width: 68,
     gap: 6,
   },
   categoryCircle: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: Palette.white,
-    ...Shadows.subtle,
   },
   categoryPhoto: {
-    width: 66,
-    height: 66,
+    width: 56,
+    height: 56,
   },
   categoryLabel: {
     ...Typography.caption,
     color: Palette.charcoal,
-    fontWeight: '700',
+    fontWeight: '600',
     textAlign: 'center',
   },
-  quickGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm + 2,
-  },
-  quickPillCard: {
-    width: '48.2%',
+  flatEmptyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.xl,
-    minHeight: 58,
+    paddingVertical: Spacing.sm,
   },
-  quickIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.82)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickLabel: {
-    ...Typography.bodyMedium,
-    color: Palette.charcoal,
-    flex: 1,
-  },
-  softNoticeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Palette.border,
-  },
-  softNoticeText: {
+  flatEmptyText: {
     ...Typography.body,
     color: Palette.mutedText,
     flex: 1,
   },
   stackGap: {
-    gap: Spacing.sm + 2,
+    gap: Spacing.sm,
   },
   reminderWrap: {
     gap: 4,
@@ -914,7 +842,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingLeft: Spacing.sm,
+    paddingLeft: Spacing.xs,
   },
   openLinkText: {
     ...Typography.caption,
@@ -929,10 +857,13 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingRight: Spacing.md,
   },
-  highlightCard: {
-    width: 235,
-    borderRadius: Radius.xl,
-    padding: Spacing.lg,
+  editorialStripCard: {
+    width: 230,
+    backgroundColor: Palette.white,
+    borderRadius: Radius.md + 2,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    padding: Spacing.md + 2,
     gap: Spacing.sm,
   },
   highlightTop: {
@@ -946,56 +877,62 @@ const styles = StyleSheet.create({
   },
   highlightTime: {
     ...Typography.micro,
-    color: Palette.secondaryText,
+    color: Palette.mutedText,
   },
   highlightBody: {
     ...Typography.body,
-    color: Palette.charcoal,
-  },
-  highlightStats: {
-    paddingTop: 4,
+    color: Palette.secondaryText,
   },
   highlightStatText: {
     ...Typography.caption,
-    color: Palette.secondaryText,
+    color: Palette.mutedText,
     fontWeight: '600',
   },
-  pastelFeatureCard: {
+  listActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: Radius.xl,
-    padding: Spacing.lg,
+    backgroundColor: Palette.white,
+    borderRadius: Radius.md + 2,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    padding: Spacing.md + 2,
     gap: Spacing.md,
   },
-  pastelFeatureTitle: {
-    ...Typography.cardTitle,
+  listActionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.sm + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listActionTitle: {
+    ...Typography.bodyMedium,
     color: Palette.charcoal,
-    marginTop: 2,
   },
-  pastelFeatureSub: {
+  listActionSub: {
     ...Typography.caption,
-    color: Palette.secondaryText,
+    color: Palette.mutedText,
+    marginTop: 1,
   },
-  twoTileRow: {
+  dividedListGroup: {
+    backgroundColor: Palette.white,
+    borderRadius: Radius.md + 2,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    overflow: 'hidden',
+  },
+  dividedRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md + 2,
     gap: Spacing.md,
   },
-  halfTile: {
-    flex: 1,
-    borderRadius: Radius.xl,
-    padding: Spacing.lg,
-    gap: 6,
-  },
-  halfTileTitle: {
-    ...Typography.cardTitle,
-    color: Palette.charcoal,
-  },
-  halfTileSub: {
-    ...Typography.caption,
-    color: Palette.secondaryText,
+  hairlineDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Palette.border,
+    marginLeft: Spacing.md + 38 + Spacing.md,
   },
   pressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.985 }],
+    opacity: 0.85,
   },
 });

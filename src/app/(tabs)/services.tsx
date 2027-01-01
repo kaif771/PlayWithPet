@@ -21,14 +21,16 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { ProviderMapView } from '@/components/services/ProviderMapView';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { fetchGlobalPetServices } from '@/services/globalPlacesService';
 import {
   getInitialLocationState,
+  getSavedSearchRadiusKm,
   LOCATION_PERMISSION_RATIONALE,
   openDeviceLocationSettings,
   requestForegroundLocationOnce,
   saveManualArea,
+  saveSearchRadiusKm,
 } from '@/services/locationService';
 import { getRecentlyViewedProviderIds } from '@/services/recentProvidersStorage';
 import {
@@ -111,10 +113,15 @@ export default function ServicesScreen() {
           ? { forceRefresh: options }
           : (options ?? {});
       const forceRefresh = Boolean(normalized.forceRefresh);
-      const effectiveRadius =
-        'radiusOverride' in normalized
-          ? (normalized.radiusOverride ?? null)
-          : latestRadiusRef.current;
+      let effectiveRadius: number | null;
+      if ('radiusOverride' in normalized) {
+        effectiveRadius = normalized.radiusOverride ?? null;
+      } else {
+        const persistedRadius = await getSavedSearchRadiusKm();
+        effectiveRadius = persistedRadius;
+        latestRadiusRef.current = persistedRadius;
+        setSelectedRadiusKm(persistedRadius);
+      }
 
       if (forceRefresh) {
         setRefreshing(true);
@@ -247,7 +254,17 @@ export default function ServicesScreen() {
   useFocusEffect(
     useCallback(() => {
       getRecentlyViewedProviderIds().then(setRecentIds);
-    }, [])
+      getSavedSearchRadiusKm().then((savedRadius) => {
+        if (savedRadius !== latestRadiusRef.current) {
+          latestRadiusRef.current = savedRadius;
+          setSelectedRadiusKm(savedRadius);
+          void loadDirectory({
+            forceRefresh: false,
+            radiusOverride: savedRadius,
+          });
+        }
+      });
+    }, [loadDirectory])
   );
 
   const handleLoadMore = async () => {
@@ -339,6 +356,7 @@ export default function ServicesScreen() {
   const handleSelectRadius = (km: number | null) => {
     latestRadiusRef.current = km;
     setSelectedRadiusKm(km);
+    void saveSearchRadiusKm(km);
     void loadDirectory({ forceRefresh: false, radiusOverride: km });
   };
 
@@ -411,7 +429,9 @@ export default function ServicesScreen() {
     setQuery('');
     setSelectedCategory('all');
     setFilterByManualArea(false);
+    latestRadiusRef.current = DEFAULT_SEARCH_RADIUS_KM;
     setSelectedRadiusKm(DEFAULT_SEARCH_RADIUS_KM);
+    void saveSearchRadiusKm(DEFAULT_SEARCH_RADIUS_KM);
   };
 
   const openProviderDetails = (provider: ServiceProvider) => {
@@ -497,8 +517,16 @@ export default function ServicesScreen() {
                         : ' • Any distance'
                     }`
                   : locationState.manualAreaLabel
-                    ? `Manual area: ${locationState.manualAreaLabel}`
-                    : 'Choose an area manually or check current location once'}
+                    ? `${locationState.manualAreaLabel}${
+                        selectedRadiusKm
+                          ? ` • Within ${selectedRadiusKm} km`
+                          : ' • Any distance'
+                      }`
+                    : `Default: ${
+                        selectedRadiusKm
+                          ? `Within ${selectedRadiusKm} km`
+                          : 'Any distance'
+                      } • Select area or use GPS`}
               </Text>
             </View>
           </View>
@@ -550,53 +578,49 @@ export default function ServicesScreen() {
             />
           </View>
 
-          {/* Search radius chips when GPS or geocoded area coordinates exist */}
-          {locationState.coordinates || resolvedAreaCoords ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.horizontalScroll}
-              contentContainerStyle={styles.radiusRow}
-            >
-              {SEARCH_RADIUS_OPTIONS_KM.map((km) => {
-                const active = selectedRadiusKm === km;
-                return (
-                  <Pressable
-                    key={km}
-                    onPress={() => handleSelectRadius(km)}
-                    style={[styles.radiusChip, active && styles.radiusChipActive]}
-                  >
-                    <Text
-                      style={[
-                        styles.radiusText,
-                        active && styles.radiusTextActive,
-                      ]}
-                    >
-                      Within {km} km
-                    </Text>
-                  </Pressable>
-                );
-              })}
-              {locationState.coordinates ? (
+          {/* Search radius chips */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.horizontalScroll}
+            contentContainerStyle={styles.radiusRow}
+          >
+            {SEARCH_RADIUS_OPTIONS_KM.map((km) => {
+              const active = selectedRadiusKm === km;
+              return (
                 <Pressable
-                  onPress={() => handleSelectRadius(null)}
-                  style={[
-                    styles.radiusChip,
-                    selectedRadiusKm === null && styles.radiusChipActive,
-                  ]}
+                  key={km}
+                  onPress={() => handleSelectRadius(km)}
+                  style={[styles.radiusChip, active && styles.radiusChipActive]}
                 >
                   <Text
                     style={[
                       styles.radiusText,
-                      selectedRadiusKm === null && styles.radiusTextActive,
+                      active && styles.radiusTextActive,
                     ]}
                   >
-                    Any Distance
+                    Within {km} km
                   </Text>
                 </Pressable>
-              ) : null}
-            </ScrollView>
-          ) : null}
+              );
+            })}
+            <Pressable
+              onPress={() => handleSelectRadius(null)}
+              style={[
+                styles.radiusChip,
+                selectedRadiusKm === null && styles.radiusChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.radiusText,
+                  selectedRadiusKm === null && styles.radiusTextActive,
+                ]}
+              >
+                Any Distance
+              </Text>
+            </Pressable>
+          </ScrollView>
         </View>
 
         {/* Search Bar */}
@@ -1038,13 +1062,12 @@ const styles = StyleSheet.create({
   },
   locationCard: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
-    padding: Spacing.lg,
+    padding: Spacing.md + 2,
     marginBottom: Spacing.md,
     gap: Spacing.sm + 2,
-    ...Shadows.card,
   },
   locationTopRow: {
     flexDirection: 'row',
@@ -1052,9 +1075,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm + 2,
   },
   locationIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: Radius.md,
     backgroundColor: Palette.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1123,8 +1146,8 @@ const styles = StyleSheet.create({
   },
   radiusChip: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
+    paddingVertical: 5,
+    borderRadius: Radius.sm + 2,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
     backgroundColor: Palette.background,
@@ -1144,13 +1167,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Palette.border,
-    paddingHorizontal: Spacing.lg,
-    minHeight: 50,
+    paddingHorizontal: Spacing.md + 2,
+    height: 46,
     gap: Spacing.sm,
-    ...Shadows.subtle,
   },
   searchInput: {
     flex: 1,
@@ -1170,8 +1192,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
+    paddingVertical: 5,
+    borderRadius: Radius.sm + 2,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
@@ -1190,7 +1212,7 @@ const styles = StyleSheet.create({
   },
   clearFiltersLink: {
     ...Typography.caption,
-    color: Palette.primary,
+    color: Palette.primaryDark,
     fontWeight: '700',
   },
   filterRow: {
@@ -1204,16 +1226,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'center',
     gap: 6,
-    height: 38,
-    paddingHorizontal: Spacing.md + 2,
-    borderRadius: Radius.pill,
+    height: 36,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.sm + 2,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
   },
   filterChipActive: {
-    backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
+    backgroundColor: Palette.charcoal,
+    borderColor: Palette.charcoal,
   },
   filterText: {
     ...Typography.caption,
@@ -1304,7 +1326,7 @@ const styles = StyleSheet.create({
   presetChip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs + 3,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
     backgroundColor: Palette.background,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
@@ -1342,17 +1364,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: Palette.primarySoft,
+    backgroundColor: Palette.white,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.pill,
+    paddingVertical: 7,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#F9D3D3',
-    minHeight: 40,
+    borderColor: Palette.borderStrong,
+    minHeight: 38,
   },
   bookingsHeaderText: {
     ...Typography.caption,
-    color: Palette.primaryDark,
+    color: Palette.charcoal,
     fontWeight: '700',
   },
   viewModeBar: {

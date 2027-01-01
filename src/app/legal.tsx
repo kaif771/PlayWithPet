@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Linking,
   Pressable,
@@ -13,21 +13,45 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/common/AppButton';
 import { LEGAL_CONFIG } from '@/config/legal';
-import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Palette, Pastels } from '@/constants/colors';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 
 type LegalDocId = 'privacy' | 'terms' | 'guidelines' | 'deletion';
 
-const DOC_TABS: Array<{ id: LegalDocId; label: string; url: string }> = [
-  { id: 'privacy', label: 'Privacy Policy', url: LEGAL_CONFIG.privacyPolicyUrl },
-  { id: 'terms', label: 'Terms of Service', url: LEGAL_CONFIG.termsOfServiceUrl },
-  {
-    id: 'guidelines',
-    label: 'Community Rules',
-    url: LEGAL_CONFIG.communityGuidelinesUrl,
-  },
-  { id: 'deletion', label: 'Account Deletion', url: LEGAL_CONFIG.accountDeletionUrl },
+const DOC_TABS: Array<{ id: LegalDocId; label: string }> = [
+  { id: 'privacy', label: 'Privacy Policy' },
+  { id: 'terms', label: 'Terms of Service' },
+  { id: 'guidelines', label: 'Community Rules' },
+  { id: 'deletion', label: 'Data Deletion' },
 ];
+
+interface PolicySectionProps {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  iconBg: string;
+  iconColor: string;
+  title: string;
+  body: string;
+}
+
+function PolicySection({
+  icon,
+  iconBg,
+  iconColor,
+  title,
+  body,
+}: PolicySectionProps) {
+  return (
+    <View style={styles.sectionItem}>
+      <View style={styles.sectionHeaderRow}>
+        <View style={[styles.sectionIcon, { backgroundColor: iconBg }]}>
+          <Ionicons name={icon} size={17} color={iconColor} />
+        </View>
+        <Text style={styles.heading}>{title}</Text>
+      </View>
+      <Text style={styles.paragraph}>{body}</Text>
+    </View>
+  );
+}
 
 export default function LegalScreen() {
   const router = useRouter();
@@ -41,16 +65,19 @@ export default function LegalScreen() {
 
   const [selectedDoc, setSelectedDoc] = useState<LegalDocId>(initialDoc);
 
-  const activeTab = useMemo(
-    () => DOC_TABS.find((t) => t.id === selectedDoc) ?? DOC_TABS[0],
-    [selectedDoc]
-  );
-
   const openWebUrl = async () => {
     try {
-      await Linking.openURL(activeTab.url);
+      await Linking.openURL(LEGAL_CONFIG.websiteUrl);
     } catch {
       // Non-blocking if browser unavailable
+    }
+  };
+
+  const handleEmailSupport = async () => {
+    try {
+      await Linking.openURL(`mailto:${LEGAL_CONFIG.supportEmail}`);
+    } catch {
+      // Non-blocking if mail app unavailable
     }
   };
 
@@ -63,9 +90,9 @@ export default function LegalScreen() {
           style={styles.backBtn}
           accessibilityLabel="Back"
         >
-          <Ionicons name="arrow-back" size={22} color={Palette.charcoal} />
+          <Ionicons name="arrow-back" size={20} color={Palette.charcoal} />
         </Pressable>
-        <Text style={styles.topTitle}>Privacy & Legal</Text>
+        <Text style={styles.topTitle}>Privacy &amp; Legal</Text>
       </View>
 
       <ScrollView
@@ -96,107 +123,202 @@ export default function LegalScreen() {
       >
         {selectedDoc === 'privacy' ? (
           <View style={styles.card}>
-            <Text style={styles.docTitle}>PlayWithPet Privacy Policy</Text>
-            <Text style={styles.metaLine}>
-              Developer: {LEGAL_CONFIG.developerName} • Package: {LEGAL_CONFIG.packageId} • Contact: {LEGAL_CONFIG.supportEmail}
-            </Text>
+            <View style={styles.docIntro}>
+              <Text style={styles.docTitle}>Privacy Policy</Text>
+              <Text style={styles.metaLine}>
+                PlayWithPet • Effective December 31, 2026 • {LEGAL_CONFIG.supportEmail}
+              </Text>
+              <Text style={styles.leadText}>
+                Your pet’s health history and personal account details belong to you. Here is how PlayWithPet handles your information clearly and transparently.
+              </Text>
+            </View>
 
-            <Text style={styles.heading}>1. Authentication & Account Data</Text>
-            <Text style={styles.paragraph}>
-              PlayWithPet uses Firebase Authentication (Google Sign-In) to verify your identity. When you sign in, we receive your Firebase User ID (UID), Google display name, email address, and profile photo URL, stored in Cloud Firestore under `users/{'{uid}'}` and kept signed in locally via AsyncStorage.
-            </Text>
+            <View style={styles.divider} />
 
-            <Text style={styles.heading}>2. Pet Profiles & Health Records</Text>
-            <Text style={styles.paragraph}>
-              Pet profiles, health records, vaccinations, medications, appointments, and local photos stay on your device in SQLite and app-private file storage. Local photos and document files are never uploaded to Firebase Storage. When you explicitly start Cloud Backup, pet and health text metadata (with local-only media markers) are synced to your private `users/{'{uid}'}` namespace in Cloud Firestore.
-            </Text>
+            <PolicySection
+              icon="person-circle-outline"
+              iconBg={Pastels.skyBlue}
+              iconColor={Palette.info}
+              title="1. Account & Sign-In"
+              body="When you continue with Google, PlayWithPet receives your account ID, display name, email address, and profile photo so your profile stays synced across sessions."
+            />
 
-            <Text style={styles.heading}>3. Location & Global Pet Services</Text>
-            <Text style={styles.paragraph}>
-              Foreground location (`ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION`) is requested only when you tap Use Location or Nearby GPS to sort nearby veterinary clinics and pet services. PlayWithPet never uses background location tracking. City searches and nearby service lookups also query public OpenStreetMap services (Nominatim, Photon, and Overpass API).
-            </Text>
+            <View style={styles.divider} />
 
-            <Text style={styles.heading}>4. Community, Adoption, Lost & Found & Bookings</Text>
-            <Text style={styles.paragraph}>
-              Public posts, comments, community profiles (excluding email and home addresses), adoption listings, and lost/found reports you publish are visible to other signed-in users. Direct 1:1 messages, adoption applications, and service booking requests are restricted to authorized participants and owners under Firestore Security Rules.
-            </Text>
+            <PolicySection
+              icon="paw-outline"
+              iconBg={Pastels.lavender}
+              iconColor="#572CC0"
+              title="2. Pet Profiles & Health Records"
+              body="Pet details, medical notes, vaccinations, medications, appointments, and attached photos are saved privately on your device. Photos and medical attachments are never uploaded to public cloud servers. Optional cloud backup stores text records strictly under your private account."
+            />
 
-            <Text style={styles.heading}>5. Notifications</Text>
-            <Text style={styles.paragraph}>
-              Vaccination, medication, appointment, and booking reminders are scheduled locally on your device via Expo Notifications. No personal data is sold or used for third-party advertising.
-            </Text>
+            <View style={styles.divider} />
 
-            <Text style={styles.heading}>6. Retention & Deletion</Text>
-            <Text style={styles.paragraph}>{LEGAL_CONFIG.dataRetentionSummary}</Text>
+            <PolicySection
+              icon="location-outline"
+              iconBg={Pastels.peach}
+              iconColor="#B35318"
+              title="3. Location & Local Pet Services"
+              body="Location access is requested only when you tap Use Location or Nearby GPS to sort nearby veterinarians, groomers, and pet shops. PlayWithPet never tracks you in the background, and you can browse or pick any city manually at any time."
+            />
+
+            <View style={styles.divider} />
+
+            <PolicySection
+              icon="people-outline"
+              iconBg={Pastels.softPink}
+              iconColor="#B2304F"
+              title="4. Community, Adoption & Safety"
+              body="Posts, adoption listings, and lost or found reports you publish are visible to signed-in members. Your email and home address are kept private. Direct messages, adoption applications, and service bookings are visible only to the people involved."
+            />
+
+            <View style={styles.divider} />
+
+            <PolicySection
+              icon="notifications-outline"
+              iconBg={Pastels.mintGreen}
+              iconColor={Palette.success}
+              title="5. Reminders & Zero Ads"
+              body="Care and vaccination reminders run on your device according to your settings. PlayWithPet contains no third-party advertising and never sells personal data."
+            />
+
+            <View style={styles.divider} />
+
+            <PolicySection
+              icon="trash-outline"
+              iconBg={Palette.dangerSoft}
+              iconColor={Palette.danger}
+              title="6. Data Retention & Deletion"
+              body="You can permanently delete your account and cloud data anytime inside the app under Profile → Delete Account, or submit a request via our web deletion portal."
+            />
           </View>
         ) : null}
 
         {selectedDoc === 'terms' ? (
           <View style={styles.card}>
-            <Text style={styles.docTitle}>Terms of Service</Text>
-            <Text style={styles.metaLine}>
-              Developer: {LEGAL_CONFIG.developerName} • Application: {LEGAL_CONFIG.appName} • Contact: {LEGAL_CONFIG.supportEmail}
-            </Text>
+            <View style={styles.docIntro}>
+              <Text style={styles.docTitle}>Terms of Service</Text>
+              <Text style={styles.metaLine}>
+                PlayWithPet • {LEGAL_CONFIG.supportEmail}
+              </Text>
+            </View>
 
-            <Text style={styles.heading}>1. Veterinary & Emergency Disclaimer</Text>
-            <Text style={styles.paragraph}>
-              PlayWithPet helps pet owners organize records, discover local providers, and connect with other pet parents. PlayWithPet does not provide veterinary medical diagnosis, clinical treatment, or guaranteed emergency response. Always consult a licensed veterinarian for medical decisions.
-            </Text>
+            <View style={styles.divider} />
 
-            <Text style={styles.heading}>2. Independent Third-Party Providers</Text>
-            <Text style={styles.paragraph}>
-              Service listings displayed from OpenStreetMap or published directories are informational. Booking requests are not confirmed until accepted directly by the provider. Adoption and lost/found handovers should always be conducted safely in public places.
-            </Text>
+            <PolicySection
+              icon="medkit-outline"
+              iconBg={Pastels.peach}
+              iconColor="#B35318"
+              title="1. Veterinary Disclaimer"
+              body="PlayWithPet helps you organize pet care records, local directories, and community posts. It does not provide veterinary diagnoses, medical advice, or emergency dispatch. Always consult a licensed veterinarian for pet health decisions."
+            />
 
-            <Text style={styles.heading}>3. Acceptable Conduct</Text>
-            <Text style={styles.paragraph}>
-              Users may not post abusive, fraudulent, misleading, illegal, or animal-harm content. We may restrict or remove content or accounts that violate our Community Guidelines.
-            </Text>
+            <View style={styles.divider} />
+
+            <PolicySection
+              icon="storefront-outline"
+              iconBg={Pastels.skyBlue}
+              iconColor={Palette.info}
+              title="2. Independent Pet Care Providers"
+              body="Clinics, groomers, boarding, and shops shown in local discovery are independent third parties. Submitting a booking request does not confirm an appointment until accepted directly by the provider."
+            />
+
+            <View style={styles.divider} />
+
+            <PolicySection
+              icon="shield-checkmark-outline"
+              iconBg={Pastels.mintGreen}
+              iconColor={Palette.success}
+              title="3. Safe Conduct & Handovers"
+              body="Members must share truthful information and avoid abusive, fraudulent, or animal-harm content. Always conduct adoption or lost-pet handovers safely in public places."
+            />
           </View>
         ) : null}
 
         {selectedDoc === 'guidelines' ? (
           <View style={styles.card}>
-            <Text style={styles.docTitle}>Community Guidelines</Text>
-            <Text style={styles.paragraph}>
-              • Treat fellow pet parents, rescues, and shelters respectfully. Harassment, hate speech, and personal attacks are strictly prohibited.
-            </Text>
-            <Text style={styles.paragraph}>
-              • Never promote animal abuse, neglect, illegal wildlife trade, or deceptive adoption fees/scams.
-            </Text>
-            <Text style={styles.paragraph}>
-              • Do not share private home addresses, financial details, or personal phone numbers publicly without consent.
-            </Text>
-            <Text style={styles.paragraph}>
-              • Use built-in Report and Block tools to flag harmful posts, comments, profiles, adoption listings, or lost/found alerts.
-            </Text>
+            <View style={styles.docIntro}>
+              <Text style={styles.docTitle}>Community Guidelines</Text>
+              <Text style={styles.metaLine}>
+                Keeping PlayWithPet respectful and safe for pet parents
+              </Text>
+            </View>
+
+            <View style={styles.divider} />
+
+            <View style={styles.rulesList}>
+              <Text style={styles.bulletItem}>
+                • Treat fellow pet parents, rescues, and shelters respectfully. Harassment and personal attacks are prohibited.
+              </Text>
+              <Text style={styles.bulletItem}>
+                • Never promote animal abuse, neglect, illegal wildlife trade, or deceptive adoption fees and scams.
+              </Text>
+              <Text style={styles.bulletItem}>
+                • Protect privacy: do not post private home addresses, financial details, or others’ phone numbers without consent.
+              </Text>
+              <Text style={styles.bulletItem}>
+                • Use built-in Report and Block options to flag harmful posts, comments, profiles, listings, or lost/found alerts.
+              </Text>
+            </View>
           </View>
         ) : null}
 
         {selectedDoc === 'deletion' ? (
           <View style={styles.card}>
-            <Text style={styles.docTitle}>Account & Data Deletion</Text>
-            <Text style={styles.paragraph}>
-              {LEGAL_CONFIG.dataRetentionSummary}
-            </Text>
-            <Text style={styles.heading}>How to Delete In-App</Text>
-            <Text style={styles.paragraph}>
-              Open Profile → Delete Account, type DELETE, and verify your Google session to immediately delete your Firebase Authentication account and Firestore records.
-            </Text>
-            <Text style={styles.heading}>Request Deletion Without the App</Text>
-            <Text style={styles.paragraph}>
-              If you have uninstalled PlayWithPet, use our external deletion page ({LEGAL_CONFIG.accountDeletionUrl}) or email {LEGAL_CONFIG.supportEmail} from your registered Google email address.
-            </Text>
+            <View style={styles.docIntro}>
+              <Text style={styles.docTitle}>Account &amp; Data Deletion</Text>
+              <Text style={styles.metaLine}>
+                Full control over your account and synced pet records
+              </Text>
+            </View>
+
+            <View style={styles.divider} />
+
+            <PolicySection
+              icon="phone-portrait-outline"
+              iconBg={Palette.dangerSoft}
+              iconColor={Palette.danger}
+              title="Delete Directly In-App"
+              body="Open Profile → Delete Account, choose whether to erase local device pet records too, type DELETE, and confirm your Google session to permanently remove your account."
+            />
+
+            <View style={styles.divider} />
+
+            <PolicySection
+              icon="globe-outline"
+              iconBg={Pastels.skyBlue}
+              iconColor={Palette.info}
+              title="What Is Removed"
+              body={LEGAL_CONFIG.dataRetentionSummary}
+            />
+
+            <AppButton
+              title="Go to Delete Account"
+              variant="destructive"
+              iconName="trash-outline"
+              onPress={() => router.push('/account-deletion')}
+              fullWidth
+            />
           </View>
         ) : null}
 
-        <AppButton
-          title="Open Hosted Web Page"
-          variant="outline"
-          iconName="open-outline"
-          onPress={openWebUrl}
-          fullWidth
-        />
+        <View style={styles.actionsRow}>
+          <AppButton
+            title="Contact Support"
+            variant="secondary"
+            iconName="mail-outline"
+            onPress={handleEmailSupport}
+            style={{ flex: 1 }}
+          />
+          <AppButton
+            title="Web Version"
+            variant="outline"
+            iconName="open-outline"
+            onPress={openWebUrl}
+            style={{ flex: 1 }}
+          />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -212,8 +334,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -230,17 +352,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tabChip: {
-    paddingHorizontal: Spacing.md + 2,
-    height: 36,
+    paddingHorizontal: Spacing.md,
+    height: 34,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: Radius.pill,
+    borderRadius: Radius.sm + 2,
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.borderStrong,
   },
-  tabChipActive: { backgroundColor: Palette.primary, borderColor: Palette.primary },
-  tabText: { ...Typography.caption, fontWeight: '700', color: Palette.secondaryText },
+  tabChipActive: {
+    backgroundColor: Palette.charcoal,
+    borderColor: Palette.charcoal,
+  },
+  tabText: {
+    ...Typography.caption,
+    fontWeight: '700',
+    color: Palette.secondaryText,
+  },
   tabTextActive: { color: Palette.white },
   scrollContent: {
     paddingHorizontal: Spacing.xl,
@@ -249,15 +378,62 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
-    padding: Spacing.xl,
-    gap: Spacing.sm,
-    ...Shadows.card,
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
-  docTitle: { ...Typography.sectionTitle, color: Palette.charcoal },
-  metaLine: { ...Typography.caption, color: Palette.mutedText, marginBottom: Spacing.xs },
-  heading: { ...Typography.cardTitle, color: Palette.charcoal, marginTop: Spacing.sm },
-  paragraph: { ...Typography.body, color: Palette.secondaryText, lineHeight: 21 },
+  docIntro: {
+    gap: 4,
+  },
+  docTitle: { ...Typography.sectionTitle, fontSize: 19, color: Palette.charcoal },
+  metaLine: { ...Typography.caption, color: Palette.mutedText },
+  leadText: {
+    ...Typography.body,
+    color: Palette.secondaryText,
+    lineHeight: 20,
+    marginTop: 6,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Palette.border,
+  },
+  sectionItem: {
+    gap: 6,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + 2,
+  },
+  sectionIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: Radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heading: {
+    ...Typography.cardTitle,
+    color: Palette.charcoal,
+    flex: 1,
+  },
+  paragraph: {
+    ...Typography.body,
+    color: Palette.secondaryText,
+    lineHeight: 21,
+  },
+  rulesList: {
+    gap: Spacing.sm + 2,
+  },
+  bulletItem: {
+    ...Typography.body,
+    color: Palette.secondaryText,
+    lineHeight: 21,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
 });

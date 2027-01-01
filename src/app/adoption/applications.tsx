@@ -17,7 +17,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { canApplicantWithdrawApplication } from '@/services/adoptionCore';
 import {
   initiateSafeInAppContact,
@@ -355,8 +355,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radius.md,
     backgroundColor: Palette.white,
     borderWidth: 1,
@@ -402,12 +402,11 @@ const styles = StyleSheet.create({
   disclaimerText: { ...Typography.caption, color: Palette.charcoal, flex: 1 },
   card: {
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md + 2,
     borderWidth: 1,
     borderColor: Palette.border,
     padding: Spacing.lg,
     gap: Spacing.xs + 2,
-    ...Shadows.card,
   },
   cardHeader: {
     flexDirection: 'row',

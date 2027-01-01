@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 
 interface AppInputProps extends TextInputProps {
   label?: string;
@@ -63,11 +63,7 @@ export function AppInput({
         ) : null}
         <TextInput
           placeholderTextColor={Palette.mutedText}
-          style={[
-            styles.input,
-            multiline && styles.multilineInput,
-            style,
-          ]}
+          style={[styles.input, multiline && styles.multilineInput, style]}
           multiline={multiline}
           onFocus={(e) => {
             setFocused(true);
@@ -87,7 +83,7 @@ export function AppInput({
             accessibilityLabel={rightIconLabel ?? 'Toggle input action'}
             style={styles.rightIconButton}
           >
-            <Ionicons name={rightIcon} size={20} color={Palette.mutedText} />
+            <Ionicons name={rightIcon} size={19} color={Palette.mutedText} />
           </Pressable>
         ) : null}
       </View>
@@ -98,35 +94,37 @@ export function AppInput({
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.md + 2,
   },
   label: {
-    ...Typography.bodyMedium,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
     color: Palette.charcoal,
-    marginBottom: Spacing.xs + 2,
+    marginBottom: 6,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderWidth: 1.2,
-    borderColor: Palette.border,
-    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Palette.borderStrong,
+    borderRadius: Radius.md,
     paddingHorizontal: Spacing.md + 2,
-    minHeight: 50,
-    ...Shadows.subtle,
+    minHeight: 48,
   },
   multilineContainer: {
     alignItems: 'flex-start',
     paddingVertical: Spacing.sm,
-    minHeight: 96,
+    minHeight: 92,
   },
   inputFocused: {
     borderColor: Palette.primary,
+    borderWidth: 1.5,
   },
   inputError: {
     borderColor: Palette.danger,
-    backgroundColor: '#FFF5F6',
+    backgroundColor: '#FFF7F7',
   },
   leftIcon: {
     marginRight: Spacing.sm,
@@ -142,19 +140,19 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   multilineInput: {
-    minHeight: 74,
+    minHeight: 72,
     textAlignVertical: 'top',
   },
   rightIconButton: {
     paddingLeft: Spacing.sm,
     minWidth: 32,
-    minHeight: 32,
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'center',
   },
   errorText: {
     ...Typography.caption,
     color: Palette.danger,
-    marginTop: Spacing.xs,
+    marginTop: 4,
+    fontWeight: '600',
   },
 });

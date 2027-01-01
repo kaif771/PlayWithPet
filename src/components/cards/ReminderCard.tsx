@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Palette, Pastels } from '@/constants/colors';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { Reminder, ReminderKind } from '@/types';
 
 interface ReminderCardProps {
@@ -17,26 +17,22 @@ const KIND_CONFIG: Record<
     icon: React.ComponentProps<typeof Ionicons>['name'];
     bg: string;
     color: string;
-    label: string;
   }
 > = {
   vaccination: {
     icon: 'shield-checkmark-outline',
     bg: Palette.primarySoft,
-    color: Palette.primary,
-    label: 'Vaccination',
+    color: Palette.primaryDark,
   },
   appointment: {
     icon: 'medkit-outline',
-    bg: Palette.infoSoft,
+    bg: Pastels.skyBlue,
     color: Palette.info,
-    label: 'Vet Visit',
   },
   medication: {
     icon: 'medical-outline',
-    bg: Palette.accentSoft,
-    color: '#D97724',
-    label: 'Medication',
+    bg: Pastels.peach,
+    color: '#B9571B',
   },
 };
 
@@ -48,10 +44,10 @@ export function ReminderCard({ reminder, onToggle }: ReminderCardProps) {
       onPress={onToggle}
       accessibilityRole="button"
       accessibilityLabel={`Toggle reminder ${reminder.title}`}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={[styles.iconBox, { backgroundColor: cfg.bg }]}>
-        <Ionicons name={cfg.icon} size={20} color={cfg.color} />
+        <Ionicons name={cfg.icon} size={18} color={cfg.color} />
       </View>
 
       <View style={styles.content}>
@@ -76,7 +72,7 @@ export function ReminderCard({ reminder, onToggle }: ReminderCardProps) {
         ]}
       >
         {reminder.completed ? (
-          <Ionicons name="checkmark" size={14} color={Palette.white} />
+          <Ionicons name="checkmark" size={13} color={Palette.white} />
         ) : null}
       </View>
     </Pressable>
@@ -84,30 +80,29 @@ export function ReminderCard({ reminder, onToggle }: ReminderCardProps) {
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Palette.white,
-    borderRadius: Radius.lg,
-    padding: Spacing.md + 2,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: Spacing.md,
     borderWidth: 1,
     borderColor: Palette.border,
-    ...Shadows.subtle,
   },
   pressed: {
-    opacity: 0.9,
+    opacity: 0.85,
   },
   iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: Radius.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: Spacing.md,
   },
   content: {
     flex: 1,
-    marginRight: Spacing.sm,
+    marginHorizontal: Spacing.md,
   },
   topRow: {
     flexDirection: 'row',
@@ -125,8 +120,9 @@ const styles = StyleSheet.create({
     color: Palette.mutedText,
   },
   dueText: {
-    ...Typography.micro,
-    color: Palette.primary,
+    ...Typography.caption,
+    fontWeight: '700',
+    color: Palette.primaryDark,
   },
   subtitle: {
     ...Typography.caption,
@@ -143,7 +139,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkCircleDone: {
-    backgroundColor: Palette.primary,
-    borderColor: Palette.primary,
+    backgroundColor: Palette.success,
+    borderColor: Palette.success,
   },
 });

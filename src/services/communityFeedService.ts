@@ -353,19 +353,27 @@ export async function deleteCommunityPost(postId: string): Promise<void> {
   );
 
   try {
-    await runTransaction(db, async (tx) => {
-      const postSnap = await tx.get(postRef);
-      if (!postSnap.exists()) return;
-      const profileSnap = await tx.get(profileRef);
-      tx.delete(postRef);
+    const postSnap = await getDoc(postRef);
+    if (!postSnap.exists()) return;
+    if (String(postSnap.data().authorUid ?? '') !== user.uid) {
+      throw new Error('You can only delete your own posts.');
+    }
+
+    await deleteDoc(postRef);
+
+    // Best-effort counter update so a profile rule edge case never blocks deletion.
+    try {
+      const profileSnap = await getDoc(profileRef);
       if (profileSnap.exists()) {
         const count = Number(profileSnap.data().postCount ?? 0);
-        tx.update(profileRef, {
+        await updateDoc(profileRef, {
           postCount: Math.max(0, count - 1),
           updatedAt: serverTimestamp(),
         });
       }
-    });
+    } catch {
+      // Non-blocking counter decrement
+    }
   } catch (error) {
     throw new Error(mapFirestoreErrorToMessage(error));
   }

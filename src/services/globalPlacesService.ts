@@ -220,7 +220,7 @@ export async function fetchGlobalPetServices(options: {
     return { providers: [], resolvedCoordinates: null };
   }
 
-  const effectiveRadiusKm = Math.min(Math.max(options.radiusKm ?? 10, 3), 25);
+  const effectiveRadiusKm = Math.min(Math.max(options.radiusKm ?? 5, 3), 25);
   const radiusMeters = Math.round(effectiveRadiusKm * 1000);
   const cacheKey = `${coords.latitude.toFixed(2)},${coords.longitude.toFixed(
     2

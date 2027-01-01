@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Palette } from '@/constants/colors';
-import { Radius, Shadows, Spacing, Typography } from '@/constants/spacing';
+import { Radius, Spacing, Typography } from '@/constants/spacing';
 import { useApp } from '@/context/AppContext';
 
 export default function RegisterScreen() {
@@ -220,12 +220,11 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
     borderWidth: 1,
     borderColor: Palette.border,
-    ...Shadows.card,
   },
   iconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 48,
+    height: 48,
+    borderRadius: Radius.md,
     backgroundColor: Palette.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -265,7 +264,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.sm + 2,
     backgroundColor: Palette.primary,
-    minHeight: 50,
+    minHeight: 48,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.xl,
   },
